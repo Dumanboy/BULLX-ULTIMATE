@@ -58,7 +58,7 @@ jobs:
           include(":app")
           EOF
 
-      - name: Apply Android compile fixes and API 37.2
+      - name: Apply Android compile fixes, API 37.2 and packaging exclusion
         shell: bash
         run: |
           set -euo pipefail
@@ -81,6 +81,10 @@ jobs:
           if old_sdk not in text:
               raise SystemExit("Expected compileSdk = 37 not found; refusing unsafe patch")
           text = text.replace(old_sdk, "    compileSdk = 37\n    compileSdkMinor = 2\n", 1)
+          old_packaging = 'resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"'
+          if old_packaging not in text:
+              raise SystemExit("Expected packaging resource exclusion not found; refusing unsafe patch")
+          text = text.replace(old_packaging, 'resources.excludes += "/META-INF/{AL2.0,LGPL2.1,DISCLAIMER}"', 1)
           gradle_file.write_text(text)
           PY
 
