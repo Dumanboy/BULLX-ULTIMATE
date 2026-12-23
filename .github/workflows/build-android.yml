@@ -32,6 +32,32 @@ jobs:
           test -f project/android/app/build.gradle.kts
           test -f project/android/app/src/main/java/io/bullx/console/MainActivity.kt
 
+      - name: Configure repositories required by Reown dependencies
+        shell: bash
+        run: |
+          cat > project/android/settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+                  maven { url = uri("https://jitpack.io") }
+                  maven { url = uri("https://maven.scijava.org/content/repositories/public/") }
+              }
+          }
+
+          rootProject.name = "BullxConsole"
+          include(":app")
+          EOF
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
