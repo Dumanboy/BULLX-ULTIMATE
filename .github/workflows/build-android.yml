@@ -1,0 +1,133 @@
+name: Build BULLX Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'source-parts/**'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build Android APK
+    runs-on: ubuntu-latest
+    env:
+      REOWN_PROJECT_ID: ${{ secrets.REOWN_PROJECT_ID }}
+      BULLX_ANDROID_SIGNING_BUNDLE: ${{ secrets.BULLX_ANDROID_SIGNING_BUNDLE }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Reassemble and extract source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/bullx-source project
+          cat source-parts/part-*.txt | tr -d '\r\n' | base64 --decode > /tmp/bullx-source/source.tar.xz
+          tar -tJf /tmp/bullx-source/source.tar.xz >/dev/null
+          tar -xJf /tmp/bullx-source/source.tar.xz -C project --strip-components=1
+          test -f project/package.json
+          test -f project/android/app/build.gradle.kts
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - name: Test core and website
+        working-directory: project
+        run: |
+          npm ci
+          npm test
+          npm run test:website
+          npm run website:check-scan-config
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: yes | sdkmanager --licenses >/dev/null
+
+      - name: Install Android SDK packages
+        run: sdkmanager 'platform-tools' 'platforms;android-37' 'build-tools;37.0.0'
+
+      - name: Build debug APK
+        working-directory: project/android
+        run: gradle --no-daemon --stacktrace clean :app:assembleDebug
+
+      - name: Verify debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=project/android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='io.bullx.console' versionCode='19' versionName='1.9.0'"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
+          mkdir -p dist
+          cp "$APK" dist/BULLX-Android-v1.9.0-debug.apk
+
+      - name: Decode Android release signing bundle
+        if: ${{ env.REOWN_PROJECT_ID != '' && env.BULLX_ANDROID_SIGNING_BUNDLE != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, json, base64, pathlib
+          payload = json.loads(os.environ['BULLX_ANDROID_SIGNING_BUNDLE'])
+          required = ['keystoreBase64', 'storePassword', 'keyAlias', 'keyPassword']
+          missing = [key for key in required if not payload.get(key)]
+          if missing:
+              raise SystemExit('Signing bundle is missing: ' + ', '.join(missing))
+          path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'bullx-release.jks'
+          path.write_bytes(base64.b64decode(payload['keystoreBase64'], validate=True))
+          os.chmod(path, 0o600)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write(f'BULLX_KEYSTORE_FILE={path}\n')
+              f.write('BULLX_KEYSTORE_PASSWORD=' + payload['storePassword'] + '\n')
+              f.write('BULLX_KEY_ALIAS=' + payload['keyAlias'] + '\n')
+              f.write('BULLX_KEY_PASSWORD=' + payload['keyPassword'] + '\n')
+          PY
+
+      - name: Build signed release APK
+        if: ${{ env.REOWN_PROJECT_ID != '' && env.BULLX_ANDROID_SIGNING_BUNDLE != '' }}
+        working-directory: project/android
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify signed release APK
+        if: ${{ env.REOWN_PROJECT_ID != '' && env.BULLX_ANDROID_SIGNING_BUNDLE != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=project/android/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='io.bullx.console' versionCode='19' versionName='1.9.0'"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
+          cp "$APK" dist/BULLX-Android-v1.9.0-release.apk
+
+      - name: Generate checksums
+        run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
+
+      - name: Upload installable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BULLX-Android-v1.9.0
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 90
