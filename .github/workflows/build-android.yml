@@ -48,12 +48,8 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      - name: Accept Android SDK licenses
-        shell: bash
-        run: yes | sdkmanager --licenses >/dev/null
-
       - name: Install Android SDK packages
-        run: sdkmanager 'platform-tools' 'platforms;android-37' 'build-tools;37.0.0'
+        run: sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0'
 
       - name: Build debug APK
         working-directory: project/android
