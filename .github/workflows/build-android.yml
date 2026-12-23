@@ -13,7 +13,7 @@ permissions:
 jobs:
   build:
     name: Build and verify Android APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       REOWN_PROJECT_ID: ${{ secrets.REOWN_PROJECT_ID }}
       BULLX_ANDROID_SIGNING_BUNDLE: ${{ secrets.BULLX_ANDROID_SIGNING_BUNDLE }}
@@ -45,6 +45,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - name: Accept Android SDK licenses
         shell: bash
