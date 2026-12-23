@@ -58,6 +58,32 @@ jobs:
           include(":app")
           EOF
 
+      - name: Apply Android compile fixes and API 37.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          main = Path("project/android/app/src/main/java/io/bullx/console/MainActivity.kt")
+          text = main.read_text()
+          if "private fun BullxApp(" not in text:
+              raise SystemExit("Expected private BullxApp declaration not found; refusing unsafe patch")
+          text = text.replace("private fun BullxApp(", "fun BullxApp(", 1)
+          old_card = "Card(modifier, onClick = onClick,"
+          if old_card not in text:
+              raise SystemExit("Expected QuickAction Card call not found; refusing unsafe patch")
+          text = text.replace(old_card, "Card(onClick = onClick, modifier = modifier,", 1)
+          main.write_text(text)
+
+          gradle_file = Path("project/android/app/build.gradle.kts")
+          text = gradle_file.read_text()
+          old_sdk = "    compileSdk = 37\n"
+          if old_sdk not in text:
+              raise SystemExit("Expected compileSdk = 37 not found; refusing unsafe patch")
+          text = text.replace(old_sdk, "    compileSdk = 37\n    compileSdkMinor = 2\n", 1)
+          gradle_file.write_text(text)
+          PY
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -75,7 +101,7 @@ jobs:
           packages: 'platform-tools'
 
       - name: Install Android SDK packages
-        run: sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+        run: sdkmanager --install 'platforms;android-37.2' 'build-tools;37.0.0'
 
       - name: Build debug APK
         working-directory: project/android
