@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'source-parts/**'
+      - 'android-parts/**'
       - '.github/workflows/build-android.yml'
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Test and build Android APK
+    name: Build and verify Android APK
     runs-on: ubuntu-latest
     env:
       REOWN_PROJECT_ID: ${{ secrets.REOWN_PROJECT_ID }}
@@ -21,31 +21,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Reassemble and extract source archive
+      - name: Reassemble and extract Android source
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p /tmp/bullx-source project
-          cat source-parts/part-*.txt | tr -d '\r\n' | base64 --decode > /tmp/bullx-source/source.tar.xz
-          tar -tJf /tmp/bullx-source/source.tar.xz >/dev/null
-          tar -xJf /tmp/bullx-source/source.tar.xz -C project --strip-components=1
-          test -f project/package.json
+          cat android-parts/part-*.txt | tr -d '\r\n' | base64 --decode > /tmp/bullx-source/android.tar.xz
+          tar -tJf /tmp/bullx-source/android.tar.xz >/dev/null
+          tar -xJf /tmp/bullx-source/android.tar.xz -C project
           test -f project/android/app/build.gradle.kts
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: project/package-lock.json
-
-      - name: Test core and website
-        working-directory: project
-        run: |
-          npm ci
-          npm test
-          npm run test:website
-          npm run website:check-scan-config
+          test -f project/android/app/src/main/java/io/bullx/console/MainActivity.kt
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -56,7 +41,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.9.4'
+          gradle-version: '9.8.1'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
