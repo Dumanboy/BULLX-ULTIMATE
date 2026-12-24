@@ -289,7 +289,7 @@ jobs:
           old_signature = """    onOpenWebsite: () -> Unit
           )"""
           new_signature = """    onOpenWebsite: () -> Unit,
-    onOpenPurchase: () -> Unit
+              onOpenPurchase: () -> Unit
           )"""
           if old_signature not in main:
               raise SystemExit("SettingsScreen signature marker missing")
