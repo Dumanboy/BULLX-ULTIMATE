@@ -255,57 +255,68 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           app_dir = Path("project/android/app/src/main/java/io/bullx/console")
           main_file = app_dir / "MainActivity.kt"
           main = main_file.read_text()
 
-          old_effect = "LaunchedEffect(page, accessCode, pagesUrl, financeProvider"
-          if old_effect not in main:
+          effect_marker = "LaunchedEffect(page, accessCode, pagesUrl, financeProvider"
+          if effect_marker not in main:
               raise SystemExit("Finance LaunchedEffect marker missing")
-          main = main.replace(old_effect, "LaunchedEffect(page, accessCode, serverUrl, financeProvider", 1)
+          main = main.replace(effect_marker, "LaunchedEffect(page, accessCode, serverUrl, financeProvider", 1)
 
-          old_finance = """BullxApi.fetchFinance(
-                                      pagesUrl, accessCode"""
-          new_finance = """BullxApi.fetchFinance(
-                                      serverUrl, accessCode"""
-          if old_finance not in main:
-              raise SystemExit("Finance API call marker missing")
-          main = main.replace(old_finance, new_finance, 1)
-
-          old_call = """                        onOpenWebsite = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
-                        }"""
-          new_call = """                        onOpenWebsite = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
-                        },
-                        onOpenPurchase = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.trimEnd('/') + "/buy"))) }
-                        }"""
-          if old_call not in main:
-              raise SystemExit("Settings purchase callback insertion point missing")
-          main = main.replace(old_call, new_call, 1)
-
-          old_signature = """    onOpenWebsite: () -> Unit
-          )"""
-          new_signature = """    onOpenWebsite: () -> Unit,
-              onOpenPurchase: () -> Unit
-          )"""
-          if old_signature not in main:
-              raise SystemExit("SettingsScreen signature marker missing")
-          main = main.replace(old_signature, new_signature, 1)
-
-          save_marker = """                Button(onClick = onSave, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint)) {"""
-          if save_marker not in main:
-              raise SystemExit("Settings save button marker missing")
-          main = main.replace(
-              save_marker,
-              """                OutlinedButton(onClick = onOpenPurchase, modifier = Modifier.fillMaxWidth()) {
-                    Text("خرید و دریافت خودکار کد · ۱۰۰ USDT")
-                }
-                """ + save_marker,
-              1
+          main, finance_count = re.subn(
+              r"(BullxApi\\.fetchFinance\\(\\s*)pagesUrl(\\s*,\\s*accessCode)",
+              r"\\1serverUrl\\2",
+              main,
+              count=1
           )
+          if finance_count != 1:
+              raise SystemExit("Finance API call marker missing or ambiguous")
+
+          settings_call = main.index("Page.SETTINGS -> SettingsScreen(")
+          website_pos = main.find("onOpenWebsite = {", settings_call)
+          if website_pos < 0:
+              raise SystemExit("SettingsScreen onOpenWebsite callback missing")
+          line_start = main.rfind("\\n", 0, website_pos) + 1
+          indent = main[line_start:website_pos]
+          closing = main.find("\\n" + indent + "}", website_pos)
+          if closing < 0:
+              raise SystemExit("SettingsScreen website callback closing brace missing")
+          closing_end = closing + len("\\n" + indent + "}")
+          purchase = (
+              ",\\n" + indent + "onOpenPurchase = {\\n" +
+              indent + "    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.trimEnd('/') + \"/buy\"))) }\\n" +
+              indent + "}"
+          )
+          main = main[:closing_end] + purchase + main[closing_end:]
+
+          settings_fun = main.index("private fun SettingsScreen(")
+          signature_marker = "onOpenWebsite: () -> Unit"
+          signature_pos = main.find(signature_marker, settings_fun)
+          if signature_pos < 0:
+              raise SystemExit("SettingsScreen parameter marker missing")
+          signature_end = main.find("\\n)", signature_pos)
+          if signature_end < 0:
+              raise SystemExit("SettingsScreen signature end missing")
+          signature = main[settings_fun:signature_end]
+          if "onOpenPurchase" not in signature:
+              replacement = signature_marker + ",\\n    onOpenPurchase: () -> Unit"
+              main = main[:signature_pos] + replacement + main[signature_pos + len(signature_marker):]
+
+          settings_fun = main.index("private fun SettingsScreen(")
+          save_pos = main.find("Button(onClick = onSave,", settings_fun)
+          if save_pos < 0:
+              raise SystemExit("Settings save button marker missing")
+          button_line = main.rfind("\\n", 0, save_pos) + 1
+          button_indent = main[button_line:save_pos]
+          button = (
+              button_indent + "OutlinedButton(onClick = onOpenPurchase, modifier = Modifier.fillMaxWidth()) {\\n" +
+              button_indent + "    Text(\"خرید و دریافت خودکار کد · ۱۰۰ USDT\")\\n" +
+              button_indent + "}\\n"
+          )
+          main = main[:button_line] + button + main[button_line:]
           main_file.write_text(main)
 
           gradle_file = Path("project/android/app/build.gradle.kts")
