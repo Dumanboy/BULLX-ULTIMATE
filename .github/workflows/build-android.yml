@@ -260,16 +260,19 @@ jobs:
           main_file = app_dir / "MainActivity.kt"
           main = main_file.read_text()
 
-          main = main.replace(
-              "LaunchedEffect(page, accessCode, pagesUrl, financeProvider",
-              "LaunchedEffect(page, accessCode, serverUrl, financeProvider",
-              1
-          )
-          main = main.replace(
-              "pagesUrl, accessCode, financeProvider",
-              "serverUrl, accessCode, financeProvider",
-              1
-          )
+          old_effect = "LaunchedEffect(page, accessCode, pagesUrl, financeProvider"
+          if old_effect not in main:
+              raise SystemExit("Finance LaunchedEffect marker missing")
+          main = main.replace(old_effect, "LaunchedEffect(page, accessCode, serverUrl, financeProvider", 1)
+
+          old_finance = """BullxApi.fetchFinance(
+                                      pagesUrl, accessCode"""
+          new_finance = """BullxApi.fetchFinance(
+                                      serverUrl, accessCode"""
+          if old_finance not in main:
+              raise SystemExit("Finance API call marker missing")
+          main = main.replace(old_finance, new_finance, 1)
+
           old_call = """                        onOpenWebsite = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
                         }"""
@@ -307,10 +310,10 @@ jobs:
 
           gradle_file = Path("project/android/app/build.gradle.kts")
           gradle = gradle_file.read_text()
+          if 'versionName = "1.9.1"' not in gradle or "versionCode = 20" not in gradle:
+              raise SystemExit("Expected Android source version 1.9.1/versionCode 20 not found")
           gradle = gradle.replace("versionCode = 20", "versionCode = 21", 1)
           gradle = gradle.replace('versionName = "1.9.1"', 'versionName = "1.9.2"', 1)
-          if "versionCode = 21" not in gradle or 'versionName = "1.9.2"' not in gradle:
-              raise SystemExit("Unable to bump Android version")
           gradle_file.write_text(gradle)
           PY
 
