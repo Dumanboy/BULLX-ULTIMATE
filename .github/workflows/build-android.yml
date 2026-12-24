@@ -53,9 +53,17 @@ jobs:
           # Persist the new Android version and required packaging/API settings in source.
           gradle_file = root / "app/build.gradle.kts"
           gradle = gradle_file.read_text()
-          if "compileSdk = 37" not in gradle:
-              raise SystemExit("compileSdk marker missing")
-          gradle = gradle.replace("    compileSdk = 37\n", "    compileSdk = 37\n    compileSdkMinor = 2\n", 1)
+          import re
+          if "compileSdkMinor" not in gradle:
+              gradle, changed = re.subn(
+                  r"(?m)^\\s*compileSdk\\s*=\\s*\\d+\\s*$",
+                  lambda match: match.group(0) + "\\n    compileSdkMinor = 2",
+                  gradle,
+                  count=1
+              )
+              if changed != 1:
+                  print("Gradle file head:", repr(gradle[:500]))
+                  raise SystemExit("Unable to locate the compileSdk assignment")
           gradle = gradle.replace('versionCode = 19', 'versionCode = 20', 1)
           gradle = gradle.replace('versionName = "1.9.0"', 'versionName = "1.9.1"', 1)
           gradle = gradle.replace(
