@@ -266,30 +266,43 @@ jobs:
               1
           )
           main = main.replace(
-              "BullxApi.fetchFinance(\\n                            pagesUrl, accessCode",
-              "BullxApi.fetchFinance(\\n                            serverUrl, accessCode",
+              "pagesUrl, accessCode, financeProvider",
+              "serverUrl, accessCode, financeProvider",
               1
           )
-          main = main.replace(
-              "                        onOpenWebsite = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                        }",
-              "                        onOpenWebsite = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                        },\\n                        onOpenPurchase = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.trimEnd('/') + \\"/buy\\"))) }\\n                        }",
-              1
-          )
-          main = main.replace(
-              "    onOpenWebsite: () -> Unit\\n)",
-              "    onOpenWebsite: () -> Unit,\\n    onOpenPurchase: () -> Unit\\n)",
-              1
-          )
-          settings_marker = "                Button(onClick = onSave, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint)) {"
-          if settings_marker not in main:
+          old_call = """                        onOpenWebsite = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
+                        }"""
+          new_call = """                        onOpenWebsite = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
+                        },
+                        onOpenPurchase = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.trimEnd('/') + "/buy"))) }
+                        }"""
+          if old_call not in main:
+              raise SystemExit("Settings purchase callback insertion point missing")
+          main = main.replace(old_call, new_call, 1)
+
+          old_signature = """    onOpenWebsite: () -> Unit
+)"""
+          new_signature = """    onOpenWebsite: () -> Unit,
+    onOpenPurchase: () -> Unit
+)"""
+          if old_signature not in main:
+              raise SystemExit("SettingsScreen signature marker missing")
+          main = main.replace(old_signature, new_signature, 1)
+
+          save_marker = """                Button(onClick = onSave, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint)) {"""
+          if save_marker not in main:
               raise SystemExit("Settings save button marker missing")
           main = main.replace(
-              settings_marker,
-              "                OutlinedButton(onClick = onOpenPurchase, modifier = Modifier.fillMaxWidth()) { Text(\\"خرید و دریافت خودکار کد · ۱۰۰ USDT\\") }\\n" + settings_marker,
+              save_marker,
+              """                OutlinedButton(onClick = onOpenPurchase, modifier = Modifier.fillMaxWidth()) {
+                    Text("خرید و دریافت خودکار کد · ۱۰۰ USDT")
+                }
+                """ + save_marker,
               1
           )
-          if "onOpenPurchase = {" not in main or "خرید و دریافت خودکار کد" not in main:
-              raise SystemExit("Purchase entry was not inserted")
           main_file.write_text(main)
 
           gradle_file = Path("project/android/app/build.gradle.kts")
