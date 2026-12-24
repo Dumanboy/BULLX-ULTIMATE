@@ -73,7 +73,7 @@ jobs:
                     Spacer(Modifier.width(8.dp))
                     Text("خرید مجوز و دریافت خودکار کد · ۱۰۰ USDT", color = Mint, fontWeight = FontWeight.Bold)
                 }
-'''
+          '''
           if save_marker not in main:
               raise SystemExit("Settings save button marker missing")
           main = main.replace(save_marker, purchase_button + save_marker, 1)
