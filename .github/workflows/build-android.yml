@@ -48,7 +48,7 @@ jobs:
           main = main_file.read_text()
 
           settings_call = main.index("Page.SETTINGS -> SettingsScreen(")
-          match = re.search(r"\\n[ \\t]*\\)\\n", main[settings_call:])
+          match = re.search(r"\n[ \t]*\)\n", main[settings_call:])
           if match is None:
               raise SystemExit("SettingsScreen invocation closing parenthesis missing")
           call_end = settings_call + match.start()
