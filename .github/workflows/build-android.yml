@@ -47,18 +47,14 @@ jobs:
           main = main_file.read_text()
 
           settings_call = main.index("Page.SETTINGS -> SettingsScreen(")
-          website_pos = main.find("onOpenWebsite = {", settings_call)
-          if website_pos < 0:
-              raise SystemExit("SettingsScreen onOpenWebsite callback missing")
-          close = main.find("\\n                        }\\n                    )", website_pos)
-          if close < 0:
-              raise SystemExit("SettingsScreen website callback boundary missing")
-          close_end = close + len("\\n                        }")
+          call_end = main.find("\\n                    )", settings_call)
+          if call_end < 0:
+              raise SystemExit("SettingsScreen invocation end missing")
           purchase = """,
                         onOpenPurchase = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.removeSuffix("/") + "/buy"))) }
                         }"""
-          main = main[:close_end] + purchase + main[close_end:]
+          main = main[:call_end] + purchase + main[call_end:]
 
           old_sig = "    onOpenWebsite: () -> Unit\n)"
           new_sig = "    onOpenWebsite: () -> Unit,\n    onOpenPurchase: () -> Unit\n)"
