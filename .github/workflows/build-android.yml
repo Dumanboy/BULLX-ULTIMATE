@@ -60,6 +60,13 @@ jobs:
                   raise SystemExit("Unable to locate the compileSdk assignment")
               line_end = gradle.find("\n", index)
               gradle = gradle[:line_end] + "\n    compileSdkMinor = 2" + gradle[line_end:]
+          gradle = gradle.replace('versionCode = 19', 'versionCode = 20', 1)
+          gradle = gradle.replace('versionName = "1.9.0"', 'versionName = "1.9.1"', 1)
+          gradle = gradle.replace(
+              'resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"',
+              'resources.excludes += "/META-INF/{AL2.0,LGPL2.1,DISCLAIMER}"',
+              1
+          )
           gradle_file.write_text(gradle)
 
           # Resolve Reown's transitive dependencies from their published repositories.
