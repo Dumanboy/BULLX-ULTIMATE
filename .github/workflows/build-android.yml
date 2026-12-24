@@ -41,15 +41,17 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           app_dir = Path("project/android/app/src/main/java/io/bullx/console")
           main_file = app_dir / "MainActivity.kt"
           main = main_file.read_text()
 
           settings_call = main.index("Page.SETTINGS -> SettingsScreen(")
-          call_end = main.find("\\n                    )", settings_call)
-          if call_end < 0:
-              raise SystemExit("SettingsScreen invocation end missing")
+          match = re.search(r"\\n[ \\t]*\\)\\n", main[settings_call:])
+          if match is None:
+              raise SystemExit("SettingsScreen invocation closing parenthesis missing")
+          call_end = settings_call + match.start()
           purchase = """,
                         onOpenPurchase = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.removeSuffix("/") + "/buy"))) }
