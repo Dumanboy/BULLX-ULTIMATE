@@ -255,7 +255,6 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           app_dir = Path("project/android/app/src/main/java/io/bullx/console")
           main_file = app_dir / "MainActivity.kt"
@@ -266,14 +265,13 @@ jobs:
               raise SystemExit("Finance LaunchedEffect marker missing")
           main = main.replace(effect_marker, "LaunchedEffect(page, accessCode, serverUrl, financeProvider", 1)
 
-          main, finance_count = re.subn(
-              r"(BullxApi\\.fetchFinance\\(\\s*)pagesUrl(\\s*,\\s*accessCode)",
-              r"\\1serverUrl\\2",
-              main,
-              count=1
-          )
-          if finance_count != 1:
-              raise SystemExit("Finance API call marker missing or ambiguous")
+          finance_start = main.find("BullxApi.fetchFinance(")
+          if finance_start < 0:
+              raise SystemExit("Finance API call missing")
+          finance_arg = main.find("pagesUrl, accessCode", finance_start)
+          if finance_arg < 0:
+              raise SystemExit("Finance API URL argument missing")
+          main = main[:finance_arg] + "serverUrl, accessCode" + main[finance_arg + len("pagesUrl, accessCode"):]
 
           settings_call = main.index("Page.SETTINGS -> SettingsScreen(")
           website_pos = main.find("onOpenWebsite = {", settings_call)
