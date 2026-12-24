@@ -32,6 +32,14 @@ jobs:
           test -f project/android/app/build.gradle.kts
           test -f project/android/app/src/main/java/io/bullx/console/MainActivity.kt
 
+      - name: Upload source snapshot for audit and patching
+        uses: actions/upload-artifact@v4
+        with:
+          name: BULLX-Android-Source-1.9.0
+          path: project/android/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Configure repositories required by Reown dependencies
         shell: bash
         run: |
