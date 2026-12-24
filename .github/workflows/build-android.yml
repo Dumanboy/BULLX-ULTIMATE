@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify Android APK
+    name: Build, test and verify Android APK
     runs-on: ubuntu-24.04
     env:
       REOWN_PROJECT_ID: ${{ secrets.REOWN_PROJECT_ID }}
@@ -21,7 +21,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Reassemble and extract Android source
+      - name: Reassemble Android source archive
         shell: bash
         run: |
           set -euo pipefail
@@ -29,72 +29,17 @@ jobs:
           cat android-parts/part-*.txt | tr -d '\r\n' | base64 --decode > /tmp/bullx-source/android.tar.xz
           tar -tJf /tmp/bullx-source/android.tar.xz >/dev/null
           tar -xJf /tmp/bullx-source/android.tar.xz -C project
+          test -f project/android/settings.gradle.kts
           test -f project/android/app/build.gradle.kts
           test -f project/android/app/src/main/java/io/bullx/console/MainActivity.kt
 
-      - name: Upload source snapshot for audit and patching
+      - name: Publish source snapshot for audit
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.9.0
+          name: BULLX-Android-Source-1.9.1
           path: project/android/
           if-no-files-found: error
           retention-days: 7
-
-      - name: Configure repositories required by Reown dependencies
-        shell: bash
-        run: |
-          cat > project/android/settings.gradle.kts <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-                  maven { url = uri("https://jitpack.io") }
-                  maven { url = uri("https://maven.scijava.org/content/repositories/public/") }
-              }
-          }
-
-          rootProject.name = "BullxConsole"
-          include(":app")
-          EOF
-
-      - name: Apply Android compile fixes, API 37.2 and packaging exclusion
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          main = Path("project/android/app/src/main/java/io/bullx/console/MainActivity.kt")
-          text = main.read_text()
-          if "private fun BullxApp(" not in text:
-              raise SystemExit("Expected private BullxApp declaration not found; refusing unsafe patch")
-          text = text.replace("private fun BullxApp(", "fun BullxApp(", 1)
-          old_card = "Card(modifier, onClick = onClick,"
-          if old_card not in text:
-              raise SystemExit("Expected QuickAction Card call not found; refusing unsafe patch")
-          text = text.replace(old_card, "Card(onClick = onClick, modifier = modifier,", 1)
-          main.write_text(text)
-
-          gradle_file = Path("project/android/app/build.gradle.kts")
-          text = gradle_file.read_text()
-          old_sdk = "    compileSdk = 37\n"
-          if old_sdk not in text:
-              raise SystemExit("Expected compileSdk = 37 not found; refusing unsafe patch")
-          text = text.replace(old_sdk, "    compileSdk = 37\n    compileSdkMinor = 2\n", 1)
-          old_packaging = 'resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"'
-          if old_packaging not in text:
-              raise SystemExit("Expected packaging resource exclusion not found; refusing unsafe patch")
-          text = text.replace(old_packaging, 'resources.excludes += "/META-INF/{AL2.0,LGPL2.1,DISCLAIMER}"', 1)
-          gradle_file.write_text(text)
-          PY
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -115,23 +60,26 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager --install 'platforms;android-37.2' 'build-tools;37.0.0'
 
-      - name: Build debug APK
+      - name: Build universal debug APK
         working-directory: project/android
         run: gradle --no-daemon --stacktrace clean :app:assembleDebug
 
-      - name: Verify debug APK
+      - name: Verify debug APK metadata and signature
         shell: bash
         run: |
           set -euo pipefail
           APK=project/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='io.bullx.console' versionCode='19' versionName='1.9.0'"
+          BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
+          grep -F "package: name='io.bullx.console' versionCode='20' versionName='1.9.1'" <<< "$BADGING"
+          grep -F "sdkVersion:'26'" <<< "$BADGING"
+          grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.9.0-debug.apk
+          cp "$APK" dist/BULLX-Android-v1.9.1-universal-debug.apk
 
       - name: Decode Android release signing bundle
-        if: ${{ env.REOWN_PROJECT_ID != '' && env.BULLX_ANDROID_SIGNING_BUNDLE != '' }}
+        if: ${{ env.BULLX_ANDROID_SIGNING_BUNDLE != '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -145,6 +93,8 @@ jobs:
           path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'bullx-release.jks'
           path.write_bytes(base64.b64decode(payload['keystoreBase64'], validate=True))
           os.chmod(path, 0o600)
+          for value in (payload['storePassword'], payload['keyPassword']):
+              print(f'::add-mask::{value}')
           with open(os.environ['GITHUB_ENV'], 'a') as f:
               f.write(f'BULLX_KEYSTORE_FILE={path}\n')
               f.write('BULLX_KEYSTORE_PASSWORD=' + payload['storePassword'] + '\n')
@@ -153,28 +103,31 @@ jobs:
           PY
 
       - name: Build signed release APK
-        if: ${{ env.REOWN_PROJECT_ID != '' && env.BULLX_ANDROID_SIGNING_BUNDLE != '' }}
+        if: ${{ env.BULLX_ANDROID_SIGNING_BUNDLE != '' }}
         working-directory: project/android
         run: gradle --no-daemon --stacktrace :app:assembleRelease
 
       - name: Verify signed release APK
-        if: ${{ env.REOWN_PROJECT_ID != '' && env.BULLX_ANDROID_SIGNING_BUNDLE != '' }}
+        if: ${{ env.BULLX_ANDROID_SIGNING_BUNDLE != '' }}
         shell: bash
         run: |
           set -euo pipefail
           APK=project/android/app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='io.bullx.console' versionCode='19' versionName='1.9.0'"
+          BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
+          grep -F "package: name='io.bullx.console' versionCode='20' versionName='1.9.1'" <<< "$BADGING"
+          grep -F "sdkVersion:'26'" <<< "$BADGING"
+          grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
-          cp "$APK" dist/BULLX-Android-v1.9.0-release.apk
+          cp "$APK" dist/BULLX-Android-v1.9.1-universal-release.apk
 
-      - name: Generate checksums
+      - name: Generate SHA-256 checksums
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
 
       - name: Upload installable APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.9.0
+          name: BULLX-Android-v1.9.1
           path: dist/*
           if-no-files-found: error
           retention-days: 90
