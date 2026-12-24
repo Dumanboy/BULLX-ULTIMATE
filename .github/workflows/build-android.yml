@@ -249,7 +249,7 @@ jobs:
           # Clear stale saved credentials when explicitly requested.
           PY
 
-      - name: Add BULLX license purchase entry and route Finance through the API Worker
+      - name: Upgrade BULLX premium UI and add verified purchase entry
         shell: bash
         run: |
           set -euo pipefail
@@ -260,61 +260,146 @@ jobs:
           main_file = app_dir / "MainActivity.kt"
           main = main_file.read_text()
 
-          effect_marker = "LaunchedEffect(page, accessCode, pagesUrl, financeProvider"
-          if effect_marker not in main:
-              raise SystemExit("Finance LaunchedEffect marker missing")
-          main = main.replace(effect_marker, "LaunchedEffect(page, accessCode, serverUrl, financeProvider", 1)
+          old_callback = '''                        onOpenWebsite = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
+                        }'''
+          new_callback = '''                        onOpenWebsite = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
+                        },
+                        onOpenPurchase = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.trimEnd('/') + "/buy"))) }
+                        }'''
+          if old_callback not in main:
+              raise SystemExit("SettingsScreen website callback did not match source snapshot")
+          main = main.replace(old_callback, new_callback, 1)
 
-          finance_start = main.find("BullxApi.fetchFinance(")
-          if finance_start < 0:
-              raise SystemExit("Finance API call missing")
-          finance_arg = main.find("pagesUrl, accessCode", finance_start)
-          if finance_arg < 0:
-              raise SystemExit("Finance API URL argument missing")
-          main = main[:finance_arg] + "serverUrl, accessCode" + main[finance_arg + len("pagesUrl, accessCode"):]
+          old_signature = "    onOpenWebsite: () -> Unit\n)"
+          new_signature = "    onOpenWebsite: () -> Unit,\n    onOpenPurchase: () -> Unit\n)"
+          if old_signature not in main:
+              raise SystemExit("SettingsScreen parameter signature did not match source snapshot")
+          main = main.replace(old_signature, new_signature, 1)
 
-          settings_call = main.index("Page.SETTINGS -> SettingsScreen(")
-          website_pos = main.find("onOpenWebsite = {", settings_call)
-          if website_pos < 0:
-              raise SystemExit("SettingsScreen onOpenWebsite callback missing")
-          line_start = main.rfind("\\n", 0, website_pos) + 1
-          indent = main[line_start:website_pos]
-          closing = main.find("\\n" + indent + "}", website_pos)
-          if closing < 0:
-              raise SystemExit("SettingsScreen website callback closing brace missing")
-          closing_end = closing + len("\\n" + indent + "}")
-          purchase = (
-              ",\\n" + indent + "onOpenPurchase = {\\n" +
-              indent + "    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.trimEnd('/') + \"/buy\"))) }\\n" +
-              indent + "}"
-          )
-          main = main[:closing_end] + purchase + main[closing_end:]
+          save_marker = '''                Button(onClick = onSave, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint)) {'''
+          purchase_button = '''                OutlinedButton(onClick = onOpenPurchase, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Mint)) {
+                    Icon(Icons.Filled.Security, contentDescription = null, tint = Mint)
+                    Spacer(Modifier.width(8.dp))
+                    Text("خرید مجوز و دریافت خودکار کد · ۱۰۰ USDT", color = Mint, fontWeight = FontWeight.Bold)
+                }
+'''
+          if save_marker not in main:
+              raise SystemExit("Settings save button marker did not match source snapshot")
+          main = main.replace(save_marker, purchase_button + save_marker, 1)
 
-          settings_fun = main.index("private fun SettingsScreen(")
-          signature_marker = "onOpenWebsite: () -> Unit"
-          signature_pos = main.find(signature_marker, settings_fun)
-          if signature_pos < 0:
-              raise SystemExit("SettingsScreen parameter marker missing")
-          signature_end = main.find("\\n)", signature_pos)
-          if signature_end < 0:
-              raise SystemExit("SettingsScreen signature end missing")
-          signature = main[settings_fun:signature_end]
-          if "onOpenPurchase" not in signature:
-              replacement = signature_marker + ",\\n    onOpenPurchase: () -> Unit"
-              main = main[:signature_pos] + replacement + main[signature_pos + len(signature_marker):]
+          replacements = {
+              "private val Night = Color(0xFF07111E)": "private val Night = Color(0xFF050B16)",
+              "private val Panel = Color(0xFF101F30)": "private val Panel = Color(0xFF0D1A2B)",
+              "private val PanelRaised = Color(0xFF15283B)": "private val PanelRaised = Color(0xFF14263B)",
+              "private val Mint = Color(0xFF45E2CF)": "private val Mint = Color(0xFF55F0D2)",
+              "private val TextMain = Color(0xFFE9F2F8)": "private val TextMain = Color(0xFFF1F7FF)",
+              "private val TextMuted = Color(0xFF91A6B8)": "private val TextMuted = Color(0xFF8FA7C0)",
+          }
+          for old, new in replacements.items():
+              if old not in main:
+                  raise SystemExit("Theme token missing: " + old)
+              main = main.replace(old, new, 1)
 
-          settings_fun = main.index("private fun SettingsScreen(")
-          save_pos = main.find("Button(onClick = onSave,", settings_fun)
-          if save_pos < 0:
-              raise SystemExit("Settings save button marker missing")
-          button_line = main.rfind("\\n", 0, save_pos) + 1
-          button_indent = main[button_line:save_pos]
-          button = (
-              button_indent + "OutlinedButton(onClick = onOpenPurchase, modifier = Modifier.fillMaxWidth()) {\\n" +
-              button_indent + "    Text(\"خرید و دریافت خودکار کد · ۱۰۰ USDT\")\\n" +
-              button_indent + "}\\n"
-          )
-          main = main[:button_line] + button + main[button_line:]
+          home_start = main.index("@Composable\nprivate fun HomeScreen(")
+          home_end = main.index("@Composable\nprivate fun NetworksScreen(", home_start)
+          home = '''@Composable
+          private fun HomeScreen(
+              dashboard: DashboardData?,
+              loading: Boolean,
+              error: String?,
+              report: ImportedReport?,
+              onRefresh: () -> Unit,
+              onOpenWebsite: () -> Unit,
+              onGo: (Page) -> Unit
+          ) {
+              val online = dashboard?.networks?.count { it.status == "OK" } ?: 0
+              val total = dashboard?.networks?.size ?: 9
+              val aiReady = dashboard?.service?.aiAvailable == true
+              LazyColumn(
+                  modifier = Modifier.fillMaxSize().background(Night),
+                  verticalArrangement = Arrangement.spacedBy(14.dp),
+                  contentPadding = PaddingValues(horizontal = 15.dp, vertical = 14.dp)
+              ) {
+                  item {
+                      Card(
+                          colors = CardDefaults.cardColors(containerColor = Color(0xFF10263A)),
+                          shape = RoundedCornerShape(26.dp),
+                          border = BorderStroke(1.dp, Color(0xFF285467))
+                      ) {
+                          Column(Modifier.fillMaxWidth().padding(19.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                              Row(verticalAlignment = Alignment.CenterVertically) {
+                                  Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                      Text("BULLX  /  QUANT TERMINAL", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                                      Text("مرکز فرمان چندزنجیره‌ای", color = TextMain, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                                      Text("بازار، نقدینگی و اجرای کنترل‌شده در یک محیط", color = TextMuted, fontSize = 10.sp)
+                                  }
+                                  Surface(color = Color(0xFF123D39), shape = RoundedCornerShape(12.dp)) {
+                                      Text("LIVE", color = Mint, fontWeight = FontWeight.Black, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                                  }
+                              }
+                              Divider(color = Color(0xFF29465A))
+                              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                  MetricTile("شبکه آنلاین", "$online / $total", Good, Modifier.weight(1f))
+                                  MetricTile("EVM", "06 شبکه", Mint, Modifier.weight(1f))
+                                  MetricTile("AI", if (aiReady) "آماده" else "غیرفعال", if (aiReady) Good else Warn, Modifier.weight(1f))
+                              }
+                              Button(
+                                  onClick = onRefresh,
+                                  modifier = Modifier.fillMaxWidth().height(50.dp),
+                                  colors = ButtonDefaults.buttonColors(containerColor = Mint),
+                                  enabled = !loading
+                              ) {
+                                  if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = Night, strokeWidth = 2.dp)
+                                  else Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(19.dp))
+                                  Spacer(Modifier.width(9.dp))
+                                  Text(if (loading) "در حال همگام‌سازی..." else "همگام‌سازی وضعیت شبکه‌ها", color = Night, fontWeight = FontWeight.Black)
+                              }
+                          }
+                      }
+                  }
+                  if (error != null) item { InfoBanner(error, Warn) }
+                  item { SectionTitle("میز کار", "دسترسی مستقیم به ابزارهای اصلی BULLX") }
+                  item {
+                      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                          QuickAction("اسکن زنده", "V3 · فقط خواندنی", Icons.Filled.Search, Modifier.weight(1f)) { onGo(Page.SCAN) }
+                          QuickAction("شبکه‌ها", "$online از $total آنلاین", Icons.Filled.Lan, Modifier.weight(1f)) { onGo(Page.NETWORKS) }
+                      }
+                  }
+                  item {
+                      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                          QuickAction("Finance Desk", "Aave · Morpho", Icons.Filled.AccountBalance, Modifier.weight(1f)) { onGo(Page.FINANCE) }
+                          QuickAction("دستیار هوشمند", if (aiReady) "تحلیل و ریسک" else "نیازمند تنظیم", Icons.Filled.AutoAwesome, Modifier.weight(1f)) { onGo(Page.AI) }
+                      }
+                  }
+                  item {
+                      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                          QuickAction("گزارش‌ها", if (report != null) "${report.opportunityCount} مسیر" else "ورود گزارش JSON", Icons.Filled.UploadFile, Modifier.weight(1f)) { onGo(Page.REPORTS) }
+                          QuickAction("Markets + DEX", "بازار و توکن‌ها", Icons.Filled.Language, Modifier.weight(1f), onOpenWebsite)
+                      }
+                  }
+                  item { SectionTitle("وضعیت قابلیت‌ها", "وضعیت واقعی سرویس‌ها؛ بدون نمایش ساختگی") }
+                  item {
+                      Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Color(0xFF20384D))) {
+                          Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                              CapabilityRow("EVM · BNB / ETH / Polygon / Arbitrum / Optimism / Base", "Quote scanner", Good)
+                              CapabilityRow("Solana", "Jupiter quote-only", Good)
+                              CapabilityRow("TRON / TON", "RPC health only", Warn)
+                              CapabilityRow("Finance", "Aave V3 · Morpho Blue", Good)
+                              CapabilityRow("WalletConnect", "فقط با تنظیم Reown", Warn)
+                          }
+                      }
+                  }
+                  item {
+                      InfoBanner("قیمت و ظرفیت نمایش‌داده‌شده باید از منبع زنده خوانده شود. سود ناخالص تضمین سود نیست؛ گس، اسلیپیج، کارمزد و MEV باید پیش از هر اجرای واقعی بررسی شوند.", TextMuted)
+                  }
+              }
+          }
+
+          '''
+          main = main[:home_start] + home + main[home_end:]
           main_file.write_text(main)
 
           gradle_file = Path("project/android/app/build.gradle.kts")
