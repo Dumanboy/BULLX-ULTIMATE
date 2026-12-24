@@ -46,20 +46,19 @@ jobs:
           main_file = app_dir / "MainActivity.kt"
           main = main_file.read_text()
 
-          old_callback = '''                        onOpenWebsite = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
-                        }'''
-          new_callback = '''                        onOpenWebsite = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
-                        },
-                        onOpenPurchase = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.trimEnd('/') + "/buy"))) }
-                        }'''
           settings_call = main.index("Page.SETTINGS -> SettingsScreen(")
-          callback_pos = main.find(old_callback, settings_call)
-          if callback_pos < 0:
-              raise SystemExit("SettingsScreen website callback missing")
-          main = main[:callback_pos] + new_callback + main[callback_pos + len(old_callback):]
+          website_pos = main.find("onOpenWebsite = {", settings_call)
+          if website_pos < 0:
+              raise SystemExit("SettingsScreen onOpenWebsite callback missing")
+          close = main.find("\\n                        }\\n                    )", website_pos)
+          if close < 0:
+              raise SystemExit("SettingsScreen website callback boundary missing")
+          close_end = close + len("\\n                        }")
+          purchase = """,
+                        onOpenPurchase = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.removeSuffix("/") + "/buy"))) }
+                        }"""
+          main = main[:close_end] + purchase + main[close_end:]
 
           old_sig = "    onOpenWebsite: () -> Unit\n)"
           new_sig = "    onOpenWebsite: () -> Unit,\n    onOpenPurchase: () -> Unit\n)"
