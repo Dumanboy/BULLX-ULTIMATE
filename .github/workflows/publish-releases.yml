@@ -1,0 +1,103 @@
+name: Publish existing BULLX Android releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type PUBLISH_ALL to publish the verified Android builds
+        required: true
+        default: PUBLISH_ALL
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Check out release metadata
+        uses: actions/checkout@v4
+
+      - name: Download verified APK and source artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CONFIRM: ${{ inputs.confirm }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$CONFIRM" != "PUBLISH_ALL" ]]; then
+            echo "Confirmation phrase did not match; nothing was published."
+            exit 1
+          fi
+
+          mkdir -p release-work/v1.9.0/apk release-work/v1.9.0/source
+          mkdir -p release-work/v1.9.1/apk release-work/v1.9.1/source
+
+          gh run download 51624292140 --repo "$REPO" --name BULLX-Android-v1.9.0 --dir release-work/v1.9.0/apk
+          gh run download 51624292140 --repo "$REPO" --name BULLX-Android-Source-1.9.0 --dir release-work/v1.9.0/source
+
+          gh run download 51632323099 --repo "$REPO" --name BULLX-Android-v1.9.1 --dir release-work/v1.9.1/apk
+          gh run download 51632323099 --repo "$REPO" --name BULLX-Android-Source-1.9.1 --dir release-work/v1.9.1/source
+
+          for version in 1.9.0 1.9.1; do
+            dir="release-work/v$version"
+            apk="$(find "$dir/apk" -type f -iname '*.apk' -print -quit)"
+            source_zip="$(find "$dir/source" -type f -iname '*.zip' -print -quit)"
+            if [[ -z "$apk" || -z "$source_zip" ]]; then
+              echo "Missing APK or source archive for v$version"
+              find "$dir" -maxdepth 4 -type f -print
+              exit 1
+            fi
+
+            if [[ "$version" == "1.9.0" ]]; then
+              apk_name="BULLX-Android-v1.9.0-debug.apk"
+              source_name="BULLX-Android-Source-v1.9.0.zip"
+            else
+              apk_name="BULLX-Android-v1.9.1-universal-debug.apk"
+              source_name="BULLX-Android-Source-v1.9.1.zip"
+            fi
+
+            cp "$apk" "$dir/$apk_name"
+            cp "$source_zip" "$dir/$source_name"
+            (cd "$dir" && sha256sum "$apk_name" > APK-SHA256SUMS.txt && zip -q -j "BULLX-Android-v$version-package.zip" "$apk_name" APK-SHA256SUMS.txt)
+            (cd "$dir" && sha256sum "$apk_name" "BULLX-Android-v$version-package.zip" "$source_name" > SHA256SUMS.txt)
+          done
+
+      - name: Publish v1.9.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create v1.9.0 \
+            "release-work/v1.9.0/BULLX-Android-v1.9.0-debug.apk" \
+            "release-work/v1.9.0/BULLX-Android-v1.9.0-package.zip" \
+            "release-work/v1.9.0/BULLX-Android-Source-v1.9.0.zip" \
+            "release-work/v1.9.0/SHA256SUMS.txt" \
+            --repo "$REPO" \
+            --target cab5dbb17f847fffa07822e6d0421374d860f101 \
+            --title "BULLX Android v1.9.0" \
+            --notes "Android build v1.9.0. Universal APK for Android 8.0+ (minimum SDK 26). Debug-signed; not a Google Play Store release. Includes the source archive and SHA-256 checksums."
+
+      - name: Publish v1.9.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create v1.9.1 \
+            "release-work/v1.9.1/BULLX-Android-v1.9.1-universal-debug.apk" \
+            "release-work/v1.9.1/BULLX-Android-v1.9.1-package.zip" \
+            "release-work/v1.9.1/BULLX-Android-Source-v1.9.1.zip" \
+            "release-work/v1.9.1/SHA256SUMS.txt" \
+            --repo "$REPO" \
+            --target 2b5e7c436f036f3430b8c3bd10d3aa6e5c2716b3 \
+            --title "BULLX Android v1.9.1" \
+            --notes "Android build v1.9.1. Activation validates the access code with the configured server before saving it. Wallet initialization now has a guarded fallback when the Reown project ID is absent. Universal APK for Android 8.0+ (minimum SDK 26). Debug-signed; not a Google Play Store release. Includes the source archive and SHA-256 checksums."
