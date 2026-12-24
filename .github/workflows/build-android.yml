@@ -53,37 +53,24 @@ jobs:
           # Persist the new Android version and required packaging/API settings in source.
           gradle_file = root / "app/build.gradle.kts"
           gradle = gradle_file.read_text()
-          import re
           if "compileSdkMinor" not in gradle:
-              gradle, changed = re.subn(
-                  r"(?m)^\\s*compileSdk\\s*=\\s*\\d+\\s*$",
-                  lambda match: match.group(0) + "\\n    compileSdkMinor = 2",
-                  gradle,
-                  count=1
-              )
-              if changed != 1:
+              index = gradle.find("compileSdk =")
+              if index < 0:
                   print("Gradle file head:", repr(gradle[:500]))
                   raise SystemExit("Unable to locate the compileSdk assignment")
-          gradle = gradle.replace('versionCode = 19', 'versionCode = 20', 1)
-          gradle = gradle.replace('versionName = "1.9.0"', 'versionName = "1.9.1"', 1)
-          gradle = gradle.replace(
-              'resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"',
-              'resources.excludes += "/META-INF/{AL2.0,LGPL2.1,DISCLAIMER}"',
-              1
-          )
+              line_end = gradle.find("\n", index)
+              gradle = gradle[:line_end] + "\n    compileSdkMinor = 2" + gradle[line_end:]
           gradle_file.write_text(gradle)
 
           # Resolve Reown's transitive dependencies from their published repositories.
           settings_file = root / "settings.gradle.kts"
           settings = settings_file.read_text()
-          settings = settings.replace(
-              "        google()\n        mavenCentral()\n    }\n}\n\nrootProject",
-              "        google()\n        mavenCentral()\n"
-              '        maven { url = uri("https://jitpack.io") }\n'
-              '        maven { url = uri("https://maven.scijava.org/content/repositories/public/") }\n'
-              "    }\n}\n\nrootProject",
-              1
-          )
+          if "jitpack.io" not in settings:
+              settings = settings.replace(
+                  "        mavenCentral()",
+                  "        mavenCentral()\n        maven { url = uri(\"https://jitpack.io\") }\n        maven { url = uri(\"https://maven.scijava.org/content/repositories/public/\") }",
+                  1
+              )
           settings_file.write_text(settings)
 
           # Make wallet initialization observable and contain SDK initialization failures.
@@ -162,26 +149,29 @@ jobs:
           )
 
           # Only show the live-wallet screen when Reown is actually ready.
-          old_live = """                    Page.LIVE -> LiveTradingScreen(
-                          navController = navController,
-                          accessReady = BuildConfig.REOWN_PROJECT_ID.isNotBlank(),
-                          statusText = null
-                      )"""
-          new_live = """                    Page.LIVE -> if (WalletRuntime.isInitialized.value) {
-                          LiveTradingScreen(
-                              navController = navController,
-                              accessReady = true,
-                              statusText = null
-                          )
-                      } else {
-                          Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                              SectionTitle("اتصال کیف پول در دسترس نیست", "بخش‌های اصلی برنامه بدون WalletConnect فعال می‌مانند.")
-                              InfoBanner("برای اتصال کیف پول، Secret معتبر REOWN_PROJECT_ID لازم است. نبود این مقدار نباید باعث بسته‌شدن برنامه شود.", Warn)
-                          }
-                      }"""
-          if old_live not in main:
-              raise SystemExit("Live screen marker missing; refusing partial wallet crash patch")
-          main = main.replace(old_live, new_live, 1)
+          live_start = main.find("Page.LIVE -> LiveTradingScreen(")
+          if live_start < 0:
+              raise SystemExit("Live screen marker missing")
+          live_end = main.find("Page.SCAN -> ScanScreen(", live_start)
+          if live_end < 0:
+              raise SystemExit("Scan screen boundary missing")
+          line_start = main.rfind("\n", 0, live_start) + 1
+          indent = main[line_start:live_start]
+          new_live = """Page.LIVE -> if (WalletRuntime.isInitialized.value) {
+          LiveTradingScreen(
+              navController = navController,
+              accessReady = true,
+              statusText = null
+          )
+          } else {
+              Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                  SectionTitle("اتصال کیف پول در دسترس نیست", "بخش‌های اصلی برنامه بدون WalletConnect فعال می‌مانند.")
+                  InfoBanner("برای اتصال کیف پول، Secret معتبر REOWN_PROJECT_ID لازم است. نبود این مقدار نباید باعث بسته‌شدن برنامه شود.", Warn)
+              }
+          }
+          """
+          main = main[:live_start] + new_live.replace("\n", "\n" + indent) + main[live_end:]
+
 
           # The old screen stored any 24-character string without checking the API.
           # Replace that behavior with an actual protected API request before persistence.
