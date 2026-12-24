@@ -73,11 +73,18 @@ jobs:
           settings_file = root / "settings.gradle.kts"
           settings = settings_file.read_text()
           if "jitpack.io" not in settings:
-              settings = settings.replace(
-                  "        mavenCentral()",
-                  "        mavenCentral()\n        maven { url = uri(\"https://jitpack.io\") }\n        maven { url = uri(\"https://maven.scijava.org/content/repositories/public/\") }",
-                  1
-              )
+              marker = "dependencyResolutionManagement"
+              dependency_index = settings.find(marker)
+              if dependency_index < 0:
+                  raise SystemExit("dependencyResolutionManagement block is missing")
+              maven_central_index = settings.find("mavenCentral()", dependency_index)
+              if maven_central_index < 0:
+                  raise SystemExit("dependencyResolutionManagement repositories block is missing mavenCentral()")
+              maven_central_end = maven_central_index + len("mavenCentral()")
+              repositories = '''
+                  maven { url = uri("https://jitpack.io") }
+                  maven { url = uri("https://maven.scijava.org/content/repositories/public/") }'''
+              settings = settings[:maven_central_end] + repositories + settings[maven_central_end:]
           settings_file.write_text(settings)
 
           # Make wallet initialization observable and contain SDK initialization failures.
