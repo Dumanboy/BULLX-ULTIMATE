@@ -85,7 +85,7 @@ jobs:
             "release-work/v1.9.0/BULLX-Android-Source-v1.9.0.zip" \
             "release-work/v1.9.0/SHA256SUMS.txt" \
             --repo "$REPO" \
-            --target cab5dbb17f847fffa07822e6d0421374d860f101 \
+            --target "$GITHUB_SHA" \
             --title "BULLX Android v1.9.0" \
             --notes "Android build v1.9.0. Universal APK for Android 8.0+ (minimum SDK 26). Debug-signed; not a Google Play Store release. Includes the source archive and SHA-256 checksums."
 
@@ -102,6 +102,6 @@ jobs:
             "release-work/v1.9.1/BULLX-Android-Source-v1.9.1.zip" \
             "release-work/v1.9.1/SHA256SUMS.txt" \
             --repo "$REPO" \
-            --target 2b5e7c436f036f3430b8c3bd10d3aa6e5c2716b3 \
+            --target "$GITHUB_SHA" \
             --title "BULLX Android v1.9.1" \
             --notes "Android build v1.9.1. Activation validates the access code with the configured server before saving it. Wallet initialization now has a guarded fallback when the Reown project ID is absent. Universal APK for Android 8.0+ (minimum SDK 26). Debug-signed; not a Google Play Store release. Includes the source archive and SHA-256 checksums."
