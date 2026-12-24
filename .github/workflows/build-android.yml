@@ -249,10 +249,62 @@ jobs:
           # Clear stale saved credentials when explicitly requested.
           PY
 
+      - name: Add BULLX license purchase entry and route Finance through the API Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          app_dir = Path("project/android/app/src/main/java/io/bullx/console")
+          main_file = app_dir / "MainActivity.kt"
+          main = main_file.read_text()
+
+          main = main.replace(
+              "LaunchedEffect(page, accessCode, pagesUrl, financeProvider",
+              "LaunchedEffect(page, accessCode, serverUrl, financeProvider",
+              1
+          )
+          main = main.replace(
+              "BullxApi.fetchFinance(\\n                            pagesUrl, accessCode",
+              "BullxApi.fetchFinance(\\n                            serverUrl, accessCode",
+              1
+          )
+          main = main.replace(
+              "                        onOpenWebsite = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                        }",
+              "                        onOpenWebsite = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                        },\\n                        onOpenPurchase = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.trimEnd('/') + \\"/buy\\"))) }\\n                        }",
+              1
+          )
+          main = main.replace(
+              "    onOpenWebsite: () -> Unit\\n)",
+              "    onOpenWebsite: () -> Unit,\\n    onOpenPurchase: () -> Unit\\n)",
+              1
+          )
+          settings_marker = "                Button(onClick = onSave, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint)) {"
+          if settings_marker not in main:
+              raise SystemExit("Settings save button marker missing")
+          main = main.replace(
+              settings_marker,
+              "                OutlinedButton(onClick = onOpenPurchase, modifier = Modifier.fillMaxWidth()) { Text(\\"خرید و دریافت خودکار کد · ۱۰۰ USDT\\") }\\n" + settings_marker,
+              1
+          )
+          if "onOpenPurchase = {" not in main or "خرید و دریافت خودکار کد" not in main:
+              raise SystemExit("Purchase entry was not inserted")
+          main_file.write_text(main)
+
+          gradle_file = Path("project/android/app/build.gradle.kts")
+          gradle = gradle_file.read_text()
+          gradle = gradle.replace("versionCode = 20", "versionCode = 21", 1)
+          gradle = gradle.replace('versionName = "1.9.1"', 'versionName = "1.9.2"', 1)
+          if "versionCode = 21" not in gradle or 'versionName = "1.9.2"' not in gradle:
+              raise SystemExit("Unable to bump Android version")
+          gradle_file.write_text(gradle)
+          PY
+
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.9.1
+          name: BULLX-Android-Source-1.9.2
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -304,12 +356,12 @@ jobs:
           APK=project/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='20' versionName='1.9.1'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='21' versionName='1.9.2'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.9.1-universal-debug.apk
+          cp "$APK" dist/BULLX-Android-v1.9.2-universal-debug.apk
 
       - name: Generate SHA-256 checksums
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
@@ -317,7 +369,7 @@ jobs:
       - name: Upload installable APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.9.1
+          name: BULLX-Android-v1.9.2
           path: dist/*
           if-no-files-found: error
           retention-days: 90
