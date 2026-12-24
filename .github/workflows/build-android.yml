@@ -287,10 +287,10 @@ jobs:
           main = main.replace(old_call, new_call, 1)
 
           old_signature = """    onOpenWebsite: () -> Unit
-)"""
+          )"""
           new_signature = """    onOpenWebsite: () -> Unit,
     onOpenPurchase: () -> Unit
-)"""
+          )"""
           if old_signature not in main:
               raise SystemExit("SettingsScreen signature marker missing")
           main = main.replace(old_signature, new_signature, 1)
