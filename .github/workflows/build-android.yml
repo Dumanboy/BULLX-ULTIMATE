@@ -271,7 +271,24 @@ jobs:
 
       - name: Build universal debug APK
         working-directory: project/android
-        run: gradle --no-daemon --stacktrace clean :app:assembleDebug
+        shell: bash
+        run: |
+          set +e
+          gradle --no-daemon --stacktrace --info clean :app:assembleDebug > "$RUNNER_TEMP/gradle-build.log" 2>&1
+          status=$?
+          tail -n 160 "$RUNNER_TEMP/gradle-build.log"
+          exit "$status"
+
+      - name: Upload Gradle diagnostics on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BULLX-Android-Gradle-Diagnostics
+          path: |
+            ${{ runner.temp }}/gradle-build.log
+            project/android/build/reports/problems/problems-report.html
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Verify debug APK metadata and signature
         shell: bash
