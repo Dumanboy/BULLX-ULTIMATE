@@ -48,8 +48,8 @@ jobs:
             dir="release-work/v$version"
             apk="$(find "$dir/apk" -type f -iname '*.apk' -print -quit)"
             source_zip="$(find "$dir/source" -type f -iname '*.zip' -print -quit)"
-            if [[ -z "$apk" || -z "$source_zip" ]]; then
-              echo "Missing APK or source archive for v$version"
+            if [[ -z "$apk" ]]; then
+              echo "Missing APK for v$version"
               find "$dir" -maxdepth 4 -type f -print
               exit 1
             fi
@@ -63,7 +63,11 @@ jobs:
             fi
 
             cp "$apk" "$dir/$apk_name"
-            cp "$source_zip" "$dir/$source_name"
+            if [[ -n "$source_zip" ]]; then
+              cp "$source_zip" "$dir/$source_name"
+            else
+              (cd "$dir/source" && zip -q -r "../$source_name" .)
+            fi
             (cd "$dir" && sha256sum "$apk_name" > APK-SHA256SUMS.txt && zip -q -j "BULLX-Android-v$version-package.zip" "$apk_name" APK-SHA256SUMS.txt)
             (cd "$dir" && sha256sum "$apk_name" "BULLX-Android-v$version-package.zip" "$source_name" > SHA256SUMS.txt)
           done
