@@ -12,22 +12,18 @@ permissions:
 
 jobs:
   build:
-    name: Patch, build and verify BULLX Android
+    name: Build and verify BULLX Android 1.9.2
     runs-on: ubuntu-24.04
-    env:
-      REOWN_PROJECT_ID: ${{ secrets.REOWN_PROJECT_ID }}
-      BULLX_ANDROID_SIGNING_BUNDLE: ${{ secrets.BULLX_ANDROID_SIGNING_BUNDLE }}
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download previously verified Android source snapshot
+      - name: Download verified Android 1.9.1 source
         uses: actions/download-artifact@v4
         with:
-          name: BULLX-Android-Source-1.9.0
+          name: BULLX-Android-Source-1.9.1
           path: project/android
-          run-id: 51624292140
+          run-id: 51632082115
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify source snapshot
@@ -35,221 +31,11 @@ jobs:
         run: |
           set -euo pipefail
           test -f project/android/settings.gradle.kts
-          test -f project/android/build.gradle.kts
           test -f project/android/app/build.gradle.kts
           test -f project/android/app/src/main/java/io/bullx/console/MainActivity.kt
           test -f project/android/app/src/main/java/io/bullx/console/BullxApplication.kt
 
-      - name: Apply activation and wallet crash fixes
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-
-          root = Path("project/android")
-          app_dir = root / "app/src/main/java/io/bullx/console"
-
-          # Persist the new Android version and required packaging/API settings in source.
-          gradle_file = root / "app/build.gradle.kts"
-          gradle = gradle_file.read_text()
-          if "compileSdkMinor" not in gradle:
-              index = gradle.find("compileSdk =")
-              if index < 0:
-                  print("Gradle file head:", repr(gradle[:500]))
-                  raise SystemExit("Unable to locate the compileSdk assignment")
-              line_end = gradle.find("\n", index)
-              gradle = gradle[:line_end] + "\n    compileSdkMinor = 2" + gradle[line_end:]
-          gradle = gradle.replace('versionCode = 19', 'versionCode = 20', 1)
-          gradle = gradle.replace('versionName = "1.9.0"', 'versionName = "1.9.1"', 1)
-          gradle = gradle.replace(
-              'resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"',
-              'resources.excludes += "/META-INF/{AL2.0,LGPL2.1,DISCLAIMER}"',
-              1
-          )
-          gradle_file.write_text(gradle)
-
-          # Resolve Reown's transitive dependencies from their published repositories.
-          settings_file = root / "settings.gradle.kts"
-          settings = settings_file.read_text()
-          if "jitpack.io" not in settings:
-              marker = "dependencyResolutionManagement"
-              dependency_index = settings.find(marker)
-              if dependency_index < 0:
-                  raise SystemExit("dependencyResolutionManagement block is missing")
-              maven_central_index = settings.find("mavenCentral()", dependency_index)
-              if maven_central_index < 0:
-                  raise SystemExit("dependencyResolutionManagement repositories block is missing mavenCentral()")
-              maven_central_end = maven_central_index + len("mavenCentral()")
-              repositories = '''
-                  maven { url = uri("https://jitpack.io") }
-                  maven { url = uri("https://maven.scijava.org/content/repositories/public/") }'''
-              settings = settings[:maven_central_end] + repositories + settings[maven_central_end:]
-          settings_file.write_text(settings)
-
-          # Make wallet initialization observable and contain SDK initialization failures.
-          application_file = app_dir / "BullxApplication.kt"
-          app = application_file.read_text()
-          if "object WalletRuntime" not in app:
-              app = app.replace(
-                  "import android.util.Log\n",
-                  "import android.util.Log\nimport androidx.compose.runtime.mutableStateOf\n",
-                  1
-              )
-              app = app.replace(
-                  "class BullxApplication : Application() {",
-                  "object WalletRuntime { val isInitialized = mutableStateOf(false) }\n\nclass BullxApplication : Application() {",
-                  1
-              )
-              start = app.index("    override fun onCreate() {")
-              app = app[:start] + """    override fun onCreate() {
-                  super.onCreate()
-                  WalletRuntime.isInitialized.value = false
-                  val projectId = BuildConfig.REOWN_PROJECT_ID.trim()
-                  if (projectId.isBlank()) {
-                      Log.w("BULLX", "Reown project ID missing; wallet is safely disabled.")
-                      return
-                  }
-                  try {
-                      val metadata = Core.Model.AppMetaData(
-                          name = "BULLX Ultimate",
-                          description = "Multi-chain DEX execution console",
-                          url = "https://github.com/Dumanboy/BULLX-ULTIMATE",
-                          icons = emptyList(),
-                          redirect = "bullx://wc"
-                      )
-                      CoreClient.initialize(
-                          application = this,
-                          projectId = projectId,
-                          metaData = metadata
-                      ) { error ->
-                          WalletRuntime.isInitialized.value = false
-                          Log.e("BULLX", "WalletConnect core initialization failed", error.throwable)
-                      }
-                      AppKit.initialize(Modal.Params.Init(core = CoreClient)) { error ->
-                          WalletRuntime.isInitialized.value = false
-                          Log.e("BULLX", "Reown AppKit initialization failed", error.throwable)
-                      }
-                      val supportedIds = setOf("1", "56", "137", "42161", "10", "8453")
-                      AppKit.setChains(AppKitChainsPresets.ethChains.values.filter { it.chainReference in supportedIds })
-                      WalletRuntime.isInitialized.value = true
-                  } catch (error: Exception) {
-                      WalletRuntime.isInitialized.value = false
-                      Log.e("BULLX", "Wallet SDK unavailable; app remains usable.", error)
-                  }
-              }
-          }
-          """
-          application_file.write_text(app)
-
-          # Do not mount Reown's navigation graph until its SDK has initialized.
-          wallet_host_file = app_dir / "WalletHost.kt"
-          wallet_host = wallet_host_file.read_text()
-          wallet_host = wallet_host.replace(
-              "            appKitGraph(navController)",
-              "            if (WalletRuntime.isInitialized.value) appKitGraph(navController)",
-              1
-          )
-          wallet_host_file.write_text(wallet_host)
-
-          # Fix the cross-file visibility and guard wallet deep links.
-          main_file = app_dir / "MainActivity.kt"
-          main = main_file.read_text()
-          main = main.replace("private fun BullxApp(", "fun BullxApp(", 1)
-          main = main.replace(
-              "    private fun handleWalletDeepLink(intent: Intent?) {\n",
-              "    private fun handleWalletDeepLink(intent: Intent?) {\n        if (!WalletRuntime.isInitialized.value) return\n",
-              1
-          )
-
-          # Only show the live-wallet screen when Reown is actually ready.
-          live_start = main.find("Page.LIVE -> LiveTradingScreen(")
-          if live_start < 0:
-              raise SystemExit("Live screen marker missing")
-          live_end = main.find("Page.SCAN -> ScanScreen(", live_start)
-          if live_end < 0:
-              raise SystemExit("Scan screen boundary missing")
-          line_start = main.rfind("\n", 0, live_start) + 1
-          indent = main[line_start:live_start]
-          new_live = """Page.LIVE -> if (WalletRuntime.isInitialized.value) {
-          LiveTradingScreen(
-              navController = navController,
-              accessReady = true,
-              statusText = null
-          )
-          } else {
-              Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                  SectionTitle("اتصال کیف پول در دسترس نیست", "بخش‌های اصلی برنامه بدون WalletConnect فعال می‌مانند.")
-                  InfoBanner("برای اتصال کیف پول، Secret معتبر REOWN_PROJECT_ID لازم است. نبود این مقدار نباید باعث بسته‌شدن برنامه شود.", Warn)
-              }
-          }
-          """
-          main = main[:live_start] + new_live.replace("\n", "\n" + indent) + main[live_end:]
-
-
-          # The old screen stored any 24-character string without checking the API.
-          # Replace that behavior with an actual protected API request before persistence.
-          marker = "                        onSave = {"
-          start = main.index(marker, main.index("Page.SETTINGS -> SettingsScreen("))
-          end = main.index("                        onClearCode = {", start)
-          new_save = """                        onSave = {
-                              scope.launch {
-                                  try {
-                                      val validated = BullxApi.validateBaseUrl(draftUrl)
-                                      val validatedPages = BullxApi.validateBaseUrl(draftPagesUrl)
-                                      val candidateCode = draftCode.trim().ifBlank { accessCode.trim() }
-                                      if (candidateCode.isBlank()) {
-                                          serverUrl = validated
-                                          draftUrl = validated
-                                          pagesUrl = validatedPages
-                                          draftPagesUrl = validatedPages
-                                          SecurePrefs.saveServerUrl(context, validated)
-                                          SecurePrefs.savePagesUrl(context, validatedPages)
-                                          toastText = "آدرس‌ها ذخیره شدند؛ برای استفاده از اسکن و Finance کد دسترسی معتبر وارد کنید."
-                                          return@launch
-                                      }
-                                      require(candidateCode.length >= 24) { "کد دسترسی باید حداقل ۲۴ نویسه داشته باشد." }
-                                      val verifiedOptions = withContext(Dispatchers.IO) {
-                                          BullxApi.fetchScanOptions(validated, candidateCode)
-                                      }
-                                      require(verifiedOptions.isNotEmpty()) { "سرور هیچ شبکهٔ قابل اسکن برنگرداند." }
-                                      serverUrl = validated
-                                      draftUrl = validated
-                                      pagesUrl = validatedPages
-                                      draftPagesUrl = validatedPages
-                                      SecurePrefs.saveServerUrl(context, validated)
-                                      SecurePrefs.savePagesUrl(context, validatedPages)
-                                      SecurePrefs.saveAccessCode(context, candidateCode)
-                                      accessCode = candidateCode
-                                      draftCode = ""
-                                      scanOptions = verifiedOptions
-                                      toastText = "کد فعال‌سازی توسط سرور تأیید و به‌صورت امن ذخیره شد."
-                                      refresh()
-                                  } catch (error: Exception) {
-                                      toastText = error.message ?: "تأیید کد فعال‌سازی ناموفق بود."
-                                  }
-                              }
-                          },
-          """
-          main = main[:start] + new_save + main[end:]
-
-          main = main.replace(
-              'placeholder = { Text("Secret با نام BULLX_ACCESS_CODE") }',
-              'placeholder = { Text("کد دسترسی صادرشده برای BULLX") }'
-          )
-          main = main.replace("Text(" + '"ذخیره و اتصال"' + ", color = Night, fontWeight = FontWeight.Bold)",
-                              "Text(" + '"تأیید کد و ذخیره"' + ", color = Night, fontWeight = FontWeight.Bold)")
-          main = main.replace("MULTICHAIN EXECUTION · 1.5.0", "MULTICHAIN EXECUTION · ${BuildConfig.VERSION_NAME}")
-          main = main.replace(
-              "Card(modifier, onClick = onClick, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp))",
-              "Card(onClick = onClick, modifier = modifier, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp))"
-          )
-          main_file.write_text(main)
-
-          # Clear stale saved credentials when explicitly requested.
-          PY
-
-      - name: Upgrade BULLX premium UI and add verified purchase entry
+      - name: Upgrade premium dashboard and add license purchase
         shell: bash
         run: |
           set -euo pipefail
@@ -269,17 +55,19 @@ jobs:
                         onOpenPurchase = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.trimEnd('/') + "/buy"))) }
                         }'''
-          if old_callback not in main:
-              raise SystemExit("SettingsScreen website callback did not match source snapshot")
-          main = main.replace(old_callback, new_callback, 1)
+          settings_call = main.index("Page.SETTINGS -> SettingsScreen(")
+          callback_pos = main.find(old_callback, settings_call)
+          if callback_pos < 0:
+              raise SystemExit("SettingsScreen website callback missing")
+          main = main[:callback_pos] + new_callback + main[callback_pos + len(old_callback):]
 
-          old_signature = "    onOpenWebsite: () -> Unit\n)"
-          new_signature = "    onOpenWebsite: () -> Unit,\n    onOpenPurchase: () -> Unit\n)"
-          if old_signature not in main:
-              raise SystemExit("SettingsScreen parameter signature did not match source snapshot")
-          main = main.replace(old_signature, new_signature, 1)
+          old_sig = "    onOpenWebsite: () -> Unit\n)"
+          new_sig = "    onOpenWebsite: () -> Unit,\n    onOpenPurchase: () -> Unit\n)"
+          if old_sig not in main:
+              raise SystemExit("SettingsScreen parameter signature missing")
+          main = main.replace(old_sig, new_sig, 1)
 
-          save_marker = '''                Button(onClick = onSave, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint)) {'''
+          save_marker = '                Button(onClick = onSave, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint)) {'
           purchase_button = '''                OutlinedButton(onClick = onOpenPurchase, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Mint)) {
                     Icon(Icons.Filled.Security, contentDescription = null, tint = Mint)
                     Spacer(Modifier.width(8.dp))
@@ -287,10 +75,10 @@ jobs:
                 }
 '''
           if save_marker not in main:
-              raise SystemExit("Settings save button marker did not match source snapshot")
+              raise SystemExit("Settings save button marker missing")
           main = main.replace(save_marker, purchase_button + save_marker, 1)
 
-          replacements = {
+          palette = {
               "private val Night = Color(0xFF07111E)": "private val Night = Color(0xFF050B16)",
               "private val Panel = Color(0xFF101F30)": "private val Panel = Color(0xFF0D1A2B)",
               "private val PanelRaised = Color(0xFF15283B)": "private val PanelRaised = Color(0xFF14263B)",
@@ -298,14 +86,14 @@ jobs:
               "private val TextMain = Color(0xFFE9F2F8)": "private val TextMain = Color(0xFFF1F7FF)",
               "private val TextMuted = Color(0xFF91A6B8)": "private val TextMuted = Color(0xFF8FA7C0)",
           }
-          for old, new in replacements.items():
+          for old, new in palette.items():
               if old not in main:
                   raise SystemExit("Theme token missing: " + old)
               main = main.replace(old, new, 1)
 
           home_start = main.index("@Composable\nprivate fun HomeScreen(")
           home_end = main.index("@Composable\nprivate fun NetworksScreen(", home_start)
-          home = '''@Composable
+          home = r'''@Composable
           private fun HomeScreen(
               dashboard: DashboardData?,
               loading: Boolean,
@@ -405,7 +193,7 @@ jobs:
           gradle_file = Path("project/android/app/build.gradle.kts")
           gradle = gradle_file.read_text()
           if 'versionName = "1.9.1"' not in gradle or "versionCode = 20" not in gradle:
-              raise SystemExit("Expected Android source version 1.9.1/versionCode 20 not found")
+              raise SystemExit("Expected source version 1.9.1 / code 20")
           gradle = gradle.replace("versionCode = 20", "versionCode = 21", 1)
           gradle = gradle.replace('versionName = "1.9.1"', 'versionName = "1.9.2"', 1)
           gradle_file.write_text(gradle)
@@ -432,8 +220,6 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools'
 
       - name: Install Android SDK packages
         run: sdkmanager --install 'platforms;android-37.2' 'build-tools;37.0.0'
@@ -459,7 +245,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Verify debug APK metadata and signature
+      - name: Verify APK metadata and signature
         shell: bash
         run: |
           set -euo pipefail
@@ -473,10 +259,10 @@ jobs:
           mkdir -p dist
           cp "$APK" dist/BULLX-Android-v1.9.2-universal-debug.apk
 
-      - name: Generate SHA-256 checksums
+      - name: Generate SHA-256 checksum
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
 
-      - name: Upload installable APK artifact
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
           name: BULLX-Android-v1.9.2
