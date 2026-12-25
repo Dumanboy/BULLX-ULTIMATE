@@ -12,10 +12,11 @@ on:
 permissions:
   contents: read
   actions: read
+  security-events: write
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.9.8
+    name: Build and verify BULLX Android 1.9.9
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -247,13 +248,27 @@ jobs:
       - name: Harden local wallet key memory handling
         run: python3 tools/patch-android-wallet-hardening.py
 
+      - name: Apply mobile security hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d tools/patch-bullx-mobile-security.py.gz.b64 | gzip -dc > "$RUNNER_TEMP/patch-bullx-mobile-security.py"
+          python3 "$RUNNER_TEMP/patch-bullx-mobile-security.py"
+          python3 tools/verify-android-mobile-security.py
+
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.9.8
+          name: BULLX-Android-Source-1.9.9
           path: project/android/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: java
+          build-mode: manual
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -281,10 +296,15 @@ jobs:
         shell: bash
         run: |
           set +e
-          gradle --no-daemon --stacktrace --info clean :app:assembleDebug > "$RUNNER_TEMP/gradle-build.log" 2>&1
+          gradle --no-daemon --stacktrace --info clean :app:assembleDebug :app:lintDebug > "$RUNNER_TEMP/gradle-build.log" 2>&1
           status=$?
           tail -n 160 "$RUNNER_TEMP/gradle-build.log"
           exit "$status"
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:java"
 
       - name: Upload Gradle diagnostics on failure
         if: always()
@@ -304,12 +324,12 @@ jobs:
           APK=project/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='27' versionName='1.9.8'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='28' versionName='1.9.9'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.9.8-universal-debug.apk
+          cp "$APK" dist/BULLX-Android-v1.9.9-universal-debug.apk
 
       - name: Generate SHA-256 checksum
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
@@ -317,7 +337,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.9.8
+          name: BULLX-Android-v1.9.9
           path: dist/*
           if-no-files-found: error
           retention-days: 90
