@@ -1,0 +1,20 @@
+{
+  "name": "bullx-flashloan-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Guarded EVM multi-provider flash-loan execution primitives for BULLX",
+  "main": "src/economics.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "compile": "node scripts/compile.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ethers": "6.17.0"
+  },
+  "devDependencies": {
+    "solc": "0.8.28"
+  }
+}

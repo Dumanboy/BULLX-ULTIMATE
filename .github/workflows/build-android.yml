@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.9.2
+    name: Build and verify BULLX Android 1.9.3
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -185,21 +185,57 @@ jobs:
 
           '''
           main = main[:home_start] + home + main[home_end:]
+          finance_marker = "        item {\n            SectionTitle(\"Finance · Flash Loan Desk\", \"فهرست ظرفیت قابل مشاهده به تفکیک ارائه‌دهنده و شبکه؛ نه سقف وام عادی یا TVL.\")\n        }\n"
+          finance_notice = finance_marker + "        item {\n            InfoBanner(\"موتور چندارائه‌دهندهٔ فلش‌لون BULLX در این نسخه به‌صورت ماژول قراردادی و API آماده‌سازی شده است: Aave V3، EIP-3156، Morpho Blue و Balancer V2. این اتصال‌ها هنوز روی شبکه deploy و fork-test نشده‌اند؛ بنابراین این APK فقط دادهٔ خواندنی را نشان می‌دهد و معاملهٔ فلش‌لون واقعی اجرا نمی‌کند.\", Warn)\n        }\n"
+          if finance_marker not in main:
+              raise SystemExit("Finance screen marker missing; refusing to build without the flash-loan status disclosure")
+          if "معاملهٔ فلش‌لون واقعی اجرا نمی‌کند" not in main:
+              main = main.replace(finance_marker, finance_notice, 1)
+
           main_file.write_text(main)
+
+          # JitPack/SciJava are dependency repositories (not only plugin repositories).
+          # Some archived 1.9.1 source snapshots had them under pluginManagement only.
+          settings_file = Path("project/android/settings.gradle.kts")
+          settings = settings_file.read_text()
+          dep_start = settings.find("dependencyResolutionManagement {")
+          if dep_start < 0:
+              raise SystemExit("dependencyResolutionManagement block missing")
+          dep_end = settings.find("\nrootProject.name", dep_start)
+          if dep_end < 0:
+              dep_end = len(settings)
+          dep_section = settings[dep_start:dep_end]
+          for repository in ("https://jitpack.io", "https://maven.scijava.org/content/repositories/public/"):
+              if repository not in dep_section:
+                  marker = "mavenCentral()"
+                  marker_pos = dep_section.find(marker)
+                  if marker_pos < 0:
+                      raise SystemExit("mavenCentral() missing from dependency repositories")
+                  marker_pos += len(marker)
+                  dep_section = (
+                      dep_section[:marker_pos]
+                      + '\n        maven { url = uri("' + repository + '") }'
+                      + dep_section[marker_pos:]
+                  )
+          for repository in ("https://jitpack.io", "https://maven.scijava.org/content/repositories/public/"):
+              if repository not in dep_section:
+                  raise SystemExit("Failed to add dependency repository: " + repository)
+          settings = settings[:dep_start] + dep_section + settings[dep_end:]
+          settings_file.write_text(settings)
 
           gradle_file = Path("project/android/app/build.gradle.kts")
           gradle = gradle_file.read_text()
           if 'versionName = "1.9.1"' not in gradle or "versionCode = 20" not in gradle:
               raise SystemExit("Expected source version 1.9.1 / code 20")
-          gradle = gradle.replace("versionCode = 20", "versionCode = 21", 1)
-          gradle = gradle.replace('versionName = "1.9.1"', 'versionName = "1.9.2"', 1)
+          gradle = gradle.replace("versionCode = 20", "versionCode = 22", 1)
+          gradle = gradle.replace('versionName = "1.9.1"', 'versionName = "1.9.3"', 1)
           gradle_file.write_text(gradle)
           PY
 
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.9.2
+          name: BULLX-Android-Source-1.9.3
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -251,12 +287,12 @@ jobs:
           APK=project/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='21' versionName='1.9.2'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='22' versionName='1.9.3'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.9.2-universal-debug.apk
+          cp "$APK" dist/BULLX-Android-v1.9.3-universal-debug.apk
 
       - name: Generate SHA-256 checksum
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
@@ -264,7 +300,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.9.2
+          name: BULLX-Android-v1.9.3
           path: dist/*
           if-no-files-found: error
           retention-days: 90
