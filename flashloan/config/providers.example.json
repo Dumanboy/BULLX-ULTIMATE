@@ -1,6 +1,23 @@
 {
   "mode": "observe",
   "liveExecutionEnabled": false,
+  "strategies": {
+    "v2FlashSwap": {
+      "enabled": false,
+      "factories": [],
+      "routers": [],
+      "assets": [],
+      "feeRatiosRequireIndependentVerification": true
+    },
+    "flashbots": {
+      "enabled": false,
+      "submissionEnabled": false,
+      "requireBundleSimulation": true,
+      "ethereumRelay": "https://relay.flashbots.net",
+      "sepoliaRelay": "https://relay-sepolia.flashbots.net",
+      "authPrivateKeyEnv": "FLASHBOTS_AUTH_PRIVATE_KEY"
+    }
+  },
   "chains": {
     "1": {
       "label": "Ethereum",
@@ -60,6 +77,8 @@
   "notes": [
     "Provider addresses are deliberately blank. Populate only from official deployment registries and independently verify chain ID and bytecode.",
     "A provider being listed does not mean every asset or chain is eligible for flash loans.",
-    "The example configuration is read-only and cannot arm live execution."
+    "V2 factory fee ratios must match the configured pair implementation; do not assume all forks use 997/1000.",
+    "Flashbots is a transaction relay, not a liquidity provider. A dedicated relay auth key is separate from transaction-signing keys.",
+    "The example configuration is observe-only. V2 flash-swap and Flashbots submission remain disabled."
   ]
 }
