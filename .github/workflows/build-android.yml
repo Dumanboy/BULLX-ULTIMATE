@@ -7,6 +7,7 @@ on:
       - '.github/workflows/build-android.yml'
       - 'flashloan/**'
       - 'docs/**'
+      - 'tools/**'
 
 permissions:
   contents: read
@@ -14,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.9.5
+    name: Build and verify BULLX Android 1.9.6
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -237,10 +238,13 @@ jobs:
       - name: Fix activation confirmation, make settings scrollable and add Telegram support
         run: python3 tools/patch-android-activation-telegram.py
 
+      - name: Fix Finance endpoint, device binding and add Smart Bot
+        run: python3 tools/patch-android-connectivity-smartbot.py
+
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.9.5
+          name: BULLX-Android-Source-1.9.6
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -265,6 +269,8 @@ jobs:
         run: sdkmanager --install 'platforms;android-37.2' 'build-tools;37.0.0'
 
       - name: Build universal debug APK
+        env:
+          REOWN_PROJECT_ID: ${{ secrets.REOWN_PROJECT_ID }}
         working-directory: project/android
         shell: bash
         run: |
@@ -292,12 +298,12 @@ jobs:
           APK=project/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='24' versionName='1.9.5'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='25' versionName='1.9.6'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.9.5-universal-debug.apk
+          cp "$APK" dist/BULLX-Android-v1.9.6-universal-debug.apk
 
       - name: Generate SHA-256 checksum
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
@@ -305,7 +311,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.9.5
+          name: BULLX-Android-v1.9.6
           path: dist/*
           if-no-files-found: error
           retention-days: 90
