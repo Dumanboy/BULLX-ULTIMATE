@@ -256,6 +256,33 @@ jobs:
           python3 "$RUNNER_TEMP/patch-bullx-mobile-security.py"
           python3 tools/verify-android-mobile-security.py
 
+      - name: Set up Python for MobSFScan
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Run MobSFScan Android/Kotlin SAST
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --no-input mobsfscan==1.2.0
+          mobsfscan project/android/app/src/main/java/io/bullx/console project/android/app/src/main/AndroidManifest.xml --type android --sarif --output "$RUNNER_TEMP/mobsfscan.sarif"
+          test -s "$RUNNER_TEMP/mobsfscan.sarif"
+
+      - name: Upload MobSFScan SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ runner.temp }}/mobsfscan.sarif
+          category: mobsfscan-android
+
+      - name: Retain MobSFScan results
+        uses: actions/upload-artifact@v4
+        with:
+          name: BULLX-Android-MobSFScan-1.9.9
+          path: ${{ runner.temp }}/mobsfscan.sarif
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
@@ -263,12 +290,6 @@ jobs:
           path: project/android/
           if-no-files-found: error
           retention-days: 7
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
-        with:
-          languages: java
-          build-mode: manual
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -300,11 +321,6 @@ jobs:
           status=$?
           tail -n 160 "$RUNNER_TEMP/gradle-build.log"
           exit "$status"
-
-      - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v3
-        with:
-          category: "/language:java"
 
       - name: Upload Gradle diagnostics on failure
         if: always()
