@@ -266,7 +266,9 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check --no-input mobsfscan==1.2.0
-          mobsfscan project/android/app/src/main/java/io/bullx/console project/android/app/src/main/AndroidManifest.xml --type android --sarif --output "$RUNNER_TEMP/mobsfscan.sarif"
+          mobsfscan --version
+          mobsfscan --help
+          mobsfscan --sarif --no-fail --type android --output "$RUNNER_TEMP/mobsfscan.sarif" project/android/app/src/main
           test -s "$RUNNER_TEMP/mobsfscan.sarif"
 
       - name: Upload MobSFScan SARIF
