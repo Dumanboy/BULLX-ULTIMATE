@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, '..');
 const sourceDir = path.join(root, 'contracts');
 const files = [
   'BullxMultiProviderFlashExecutor.sol',
+  'BullxUniswapV2FlashSwapExecutor.sol',
   'adapters/BullxUniswapV3Adapter.sol',
 ];
 const sources = {};
@@ -53,4 +54,4 @@ for (const [sourcePath, contracts] of Object.entries(output.contracts || {})) {
     );
   }
 }
-process.stdout.write('BULLX flash-loan Solidity compilation succeeded.\n');
+process.stdout.write('BULLX flash-loan and V2 flash-swap Solidity compilation succeeded.\n');
