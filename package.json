@@ -1,0 +1,12 @@
+{
+  "name": "bullx-ultimate-cloud-runner",
+  "version": "1.11.0",
+  "private": true,
+  "type": "module",
+  "description": "BULLX multi-chain quote monitor with replay analytics and guarded capacity checks",
+  "scripts": {
+    "start": "node bot/src/index.mjs",
+    "test:bot": "node --test bot/test/*.test.mjs"
+  },
+  "engines": { "node": ">=22" }
+}
