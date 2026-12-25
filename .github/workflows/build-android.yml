@@ -13,6 +13,17 @@ on:
       - 'package-lock.json'
       - 'railway.json'
       - '.github/workflows/test-bot.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/build-android.yml'
+      - 'flashloan/**'
+      - 'docs/**'
+      - 'tools/**'
+      - 'bot/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'railway.json'
+      - '.github/workflows/test-bot.yml'
 
 permissions:
   contents: read
