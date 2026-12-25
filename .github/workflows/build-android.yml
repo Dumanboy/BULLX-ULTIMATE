@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.9.9
+    name: Build and verify BULLX Android 1.10.0
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -256,6 +256,12 @@ jobs:
           python3 "$RUNNER_TEMP/patch-bullx-mobile-security.py"
           python3 tools/verify-android-mobile-security.py
 
+      - name: Remediate MobSF findings and repair local scalar parser
+        run: |
+          set -euo pipefail
+          python3 tools/patch-android-task-hardening.py
+          python3 tools/verify-android-mobile-security.py
+
       - name: Set up Python for MobSFScan
         uses: actions/setup-python@v5
         with:
@@ -280,7 +286,7 @@ jobs:
       - name: Retain MobSFScan results
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-MobSFScan-1.9.9
+          name: BULLX-Android-MobSFScan-1.10.0
           path: ${{ runner.temp }}/mobsfscan.sarif
           if-no-files-found: error
           retention-days: 30
@@ -288,7 +294,7 @@ jobs:
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.9.9
+          name: BULLX-Android-Source-1.10.0
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -342,12 +348,12 @@ jobs:
           APK=project/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='28' versionName='1.9.9'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='29' versionName='1.10.0'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.9.9-universal-debug.apk
+          cp "$APK" dist/BULLX-Android-v1.10.0-universal-debug.apk
 
       - name: Generate SHA-256 checksum
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
@@ -355,7 +361,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.9.9
+          name: BULLX-Android-v1.10.0
           path: dist/*
           if-no-files-found: error
           retention-days: 90
