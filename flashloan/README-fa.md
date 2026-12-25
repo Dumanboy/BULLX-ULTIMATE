@@ -27,7 +27,7 @@
 - relay رسمی Sepolia: https://relay-sepolia.flashbots.net
 - احراز هویت با کلید مستقل Auth و هدر X-Flashbots-Signature انجام می‌شود؛ این کلید نباید کلید کیف پول عملیاتی یا دارای دارایی باشد.
 - کد relay فقط تراکنش خامِ از قبل امضاشده را می‌پذیرد. هیچ کلید خصوصی در این کتابخانه، APK یا فایل نمونه نگهداری نمی‌شود.
-- قبل از ارسال Bundle، eth_callBundle یا mev_simBundle، قیمت گس، L1 data، fee و slippage باید در همان بلاک برآورد و سود خالص پس از حاشیهٔ MEV مثبت باشد.
+- قبل از ارسال Bundle، آن را با eth_callBundle روی state و target block مشخص شبیه‌سازی کنید؛ قیمت گس، L1 data، fee و slippage باید در همان بلاک برآورد و سود خالص پس از حاشیهٔ MEV مثبت باشد.
 
 ## منابع ارسالی و مجوز
 
