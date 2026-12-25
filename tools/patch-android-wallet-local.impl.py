@@ -2,6 +2,8 @@ from pathlib import Path
 ROOT=Path("project/android")
 APP=ROOT/"app/src/main/java/io/bullx/console"
 def rep(t,o,n,label):
+ o=o.replace(chr(92)+chr(36), chr(36))
+ n=n.replace(chr(92)+chr(36), chr(36))
  c=t.count(o)
  if c!=1: raise SystemExit(f"{label}: expected 1 match, got {c}")
  return t.replace(o,n,1)
