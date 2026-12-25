@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - '.github/workflows/build-android.yml'
+      - 'flashloan/**'
+      - 'docs/**'
 
 permissions:
   contents: read
@@ -12,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.9.3
+    name: Build and verify BULLX Android 1.9.4
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -186,7 +188,7 @@ jobs:
           '''
           main = main[:home_start] + home + main[home_end:]
           finance_marker = "        item {\n            SectionTitle(\"Finance · Flash Loan Desk\", \"فهرست ظرفیت قابل مشاهده به تفکیک ارائه‌دهنده و شبکه؛ نه سقف وام عادی یا TVL.\")\n        }\n"
-          finance_notice = finance_marker + "        item {\n            InfoBanner(\"موتور چندارائه‌دهندهٔ فلش‌لون BULLX در این نسخه به‌صورت ماژول قراردادی و API آماده‌سازی شده است: Aave V3، EIP-3156، Morpho Blue و Balancer V2. این اتصال‌ها هنوز روی شبکه deploy و fork-test نشده‌اند؛ بنابراین این APK فقط دادهٔ خواندنی را نشان می‌دهد و معاملهٔ فلش‌لون واقعی اجرا نمی‌کند.\", Warn)\n        }\n"
+          finance_notice = finance_marker + "        item {\n            InfoBanner(\"موتور چندارائه‌دهندهٔ فلش‌لون BULLX در این نسخه به‌صورت ماژول قراردادی و API آماده‌سازی شده است: Aave V3، EIP-3156، Morpho Blue و Balancer V2. این اتصال‌ها هنوز روی شبکه deploy و fork-test نشده‌اند؛ بنابراین این APK فقط دادهٔ خواندنی را نشان می‌دهد و معاملهٔ فلش‌لون واقعی اجرا نمی‌کند.\", Warn)\n        }\n        item {\n            InfoBanner(\"V2 Flash Swap و Flashbots نیز به‌صورت کد منبع مستقل اضافه شده‌اند؛ هنوز Deploy، Fork-test و به API مالی Cloudflare متصل نیستند. ارسال Private Bundle در این نسخه خاموش است و هیچ معامله‌ای از این قابلیت‌ها انجام نمی‌شود.\", Warn)\n        }\n"
           if finance_marker not in main:
               raise SystemExit("Finance screen marker missing; refusing to build without the flash-loan status disclosure")
           if "معاملهٔ فلش‌لون واقعی اجرا نمی‌کند" not in main:
@@ -227,15 +229,15 @@ jobs:
           gradle = gradle_file.read_text()
           if 'versionName = "1.9.1"' not in gradle or "versionCode = 20" not in gradle:
               raise SystemExit("Expected source version 1.9.1 / code 20")
-          gradle = gradle.replace("versionCode = 20", "versionCode = 22", 1)
-          gradle = gradle.replace('versionName = "1.9.1"', 'versionName = "1.9.3"', 1)
+          gradle = gradle.replace("versionCode = 20", "versionCode = 23", 1)
+          gradle = gradle.replace('versionName = "1.9.1"', 'versionName = "1.9.4"', 1)
           gradle_file.write_text(gradle)
           PY
 
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.9.3
+          name: BULLX-Android-Source-1.9.4
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -287,12 +289,12 @@ jobs:
           APK=project/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='22' versionName='1.9.3'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='23' versionName='1.9.4'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.9.3-universal-debug.apk
+          cp "$APK" dist/BULLX-Android-v1.9.4-universal-debug.apk
 
       - name: Generate SHA-256 checksum
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
@@ -300,7 +302,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.9.3
+          name: BULLX-Android-v1.9.4
           path: dist/*
           if-no-files-found: error
           retention-days: 90
