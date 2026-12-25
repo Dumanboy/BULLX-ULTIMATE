@@ -1,0 +1,65 @@
+{
+  "mode": "observe",
+  "liveExecutionEnabled": false,
+  "chains": {
+    "1": {
+      "label": "Ethereum",
+      "providers": {
+        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
+        "morphoBlue": { "enabled": false, "singleton": "" },
+        "balancerV2": { "enabled": false, "vault": "" },
+        "eip3156": []
+      }
+    },
+    "56": {
+      "label": "BNB Smart Chain",
+      "providers": {
+        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
+        "morphoBlue": { "enabled": false, "singleton": "" },
+        "balancerV2": { "enabled": false, "vault": "" },
+        "eip3156": []
+      }
+    },
+    "137": {
+      "label": "Polygon",
+      "providers": {
+        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
+        "morphoBlue": { "enabled": false, "singleton": "" },
+        "balancerV2": { "enabled": false, "vault": "" },
+        "eip3156": []
+      }
+    },
+    "42161": {
+      "label": "Arbitrum One",
+      "providers": {
+        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
+        "morphoBlue": { "enabled": false, "singleton": "" },
+        "balancerV2": { "enabled": false, "vault": "" },
+        "eip3156": []
+      }
+    },
+    "10": {
+      "label": "Optimism",
+      "providers": {
+        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
+        "morphoBlue": { "enabled": false, "singleton": "" },
+        "balancerV2": { "enabled": false, "vault": "" },
+        "eip3156": []
+      }
+    },
+    "8453": {
+      "label": "Base",
+      "providers": {
+        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
+        "morphoBlue": { "enabled": false, "singleton": "" },
+        "balancerV2": { "enabled": false, "vault": "" },
+        "eip3156": []
+      }
+    }
+  },
+  "notes": [
+    "Provider addresses are deliberately blank. Populate only from official deployment registries and independently verify chain ID and bytecode.",
+    "A provider being listed does not mean every asset or chain is eligible for flash loans.",
+    "The example configuration is read-only and cannot arm live execution."
+  ]
+}

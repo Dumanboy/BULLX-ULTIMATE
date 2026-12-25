@@ -2,34 +2,73 @@
 
 Public GitHub project for the BULLX multi-chain console.
 
-- Core package: **v9.1.0**
-- Android app: **v1.9.1** (versionCode **20**)
-- Android compatibility: **Android 8.0 (API 26) and newer**
-- APK artifact: [BULLX Android build #24](https://github.com/Dumanboy/BULLX-ULTIMATE/actions/runs/51632323099)
+- Existing console/core baseline: **v9.1.0**
+- Latest previously verified Android build: **v1.9.1** (versionCode **20**, debug-signed)
+- Current flash-engine integration candidate: **0.1.0**
+- Android target in the integration branch: **v1.9.3** (not a release until the build workflow passes)
+- Android compatibility baseline: **Android 8.0 (API 26) and newer**
+- Repository: https://github.com/Dumanboy/BULLX-ULTIMATE
 
-## Android 1.9.1 fixes
+## Multi-provider flash-loan engine (integration candidate)
 
-- Activation code is no longer stored just because it has at least 24 characters. The app checks the code against the configured server using `x-bullx-access-code` and only saves it after the server returns a valid scan-options response.
+A new isolated `flashloan/` module adds the provider callbacks and execution interfaces for:
+
+- **Aave V3** — `flashLoanSimple` / `executeOperation`
+- **EIP-3156** — generic `maxFlashLoan`, `flashFee` and `onFlashLoan`
+- **Morpho Blue** — native `flashLoan` / `onMorphoFlashLoan` callback
+- **Balancer V2** — `flashLoan` / `receiveFlashLoan` callback
+- **Uniswap V3-compatible swap adapter** — a separate allowlisted instance per reviewed router
+- **Profit and capacity utilities** — integer-only calculations and read-only liquidity probes
+
+The executor is designed around one atomic asset route, bounded route length, allowlisted providers/assets/adapters, callback authentication, per-leg minimum outputs, a fee ceiling, transaction deadline, daily volume/trade caps, cooldown, pause control and a fixed profit recipient.
+
+**Important status:** this is a source-level execution framework. It has not been deployed to any chain, and no provider or router address is enabled in the example configuration. The Android app must not describe it as a live flash-loan trader until deployment addresses are verified, fork tests pass, transaction monitoring and kill-switches are operational, and an independent contract audit is complete. A successful Solidity compile is not a security audit.
+
+See [the Persian integration guide](flashloan/README-fa.md) and [source provenance notice](flashloan/NOTICE.md).
+
+## Scope of the four supplied GitHub links
+
+- `samnang/flash-loan-examples` is an MIT-licensed educational repository. Its EIP-3156 interface and callback flow were used as a reference; its demo lender/minter contracts were not copied into the execution path.
+- `AryaSingh22/The-Flash-Loan` is a Polygon V2 research/execution example. Its README calls the transactions unaudited; BULLX uses it as an architectural/research reference and does not copy its implementation.
+- `topics/crypto-collateral-loans` is a GitHub topic page, not a software library. Collateral-backed borrowing is distinct from a same-transaction flash loan.
+- `topics/flash-loan-btc` is also a topic page, not a BTC loan protocol. Search results included fake-wallet/fake-balance utilities; those are not integrated. Native Bitcoin flash loans are not an EVM flash-loan provider feature.
+
+## Previously verified Android 1.9.1 fixes
+
+- Activation code is checked against the configured server using `x-bullx-access-code` and saved only after a valid response.
 - The access code is stored locally using Android Keystore-backed AES/GCM encryption.
-- Reown/WalletConnect initialization is skipped when `REOWN_PROJECT_ID` is missing or blank. Wallet navigation is mounted only after successful initialization, so the main console can still open without a configured wallet project.
+- Reown/WalletConnect initialization is skipped when `REOWN_PROJECT_ID` is missing or blank; wallet functions remain unavailable until configured.
 - Wallet deep links are ignored while WalletConnect is unavailable.
-- The Android debug APK is universal for the stated minimum SDK; it is not split into device-specific APKs.
+- The Android debug APK is universal for Android 8.0+ (minimum SDK 26).
 
-## Build and download
+## Android build and download
 
-Open **Actions → Build BULLX Android APK** and download the latest `BULLX-Android-v1.9.1` artifact. The workflow verifies the package name, versionCode/versionName, minSdk/targetSdk metadata, and APK signature before uploading.
+Open **Actions → Build BULLX Android APK** to build the integration candidate. The workflow verifies package name, versionCode/versionName, minSdk/targetSdk metadata and APK signature before uploading the artifact. The integration candidate adds an explicit Finance-screen status disclosure: the flash-loan engine is not yet deployed or enabled for real execution.
 
-The latest successful run is [Build #24](https://github.com/Dumanboy/BULLX-ULTIMATE/actions/runs/51632323099). The build's source snapshot is also uploaded as a short-lived GitHub Actions artifact.
+A successful workflow artifact is a debug-signed test build; it is not a Google Play release. The release workflow publishes the matching GitHub prerelease only after a successful build on `main`.
 
-## Required configuration and limits
+## Existing Finance and transaction limits
 
-- `REOWN_PROJECT_ID`: repository Actions secret required to enable Reown AppKit / WalletConnect. When absent, wallet functions remain disabled rather than starting in an invalid state.
-- The Worker currently validates the activation key against the shared server-side `BULLX_ACCESS_CODE` secret. This release does not provide per-user key issuance or a licensing database.
-- Do not put private keys, seed phrases, keystores, or live wallet credentials in this repository or APK. Android transaction signing is intended to happen in the user's external wallet.
-- Finance currently reads Aave V3 flash-loan-enabled reserves and Morpho Blue contract liquidity. Balancer is not connected in this release.
-- The deployed executor currently performs inventory-backed two-leg V3 swaps; it does **not** implement a flash-loan callback.
+- The previously deployed Finance API reads Aave V3 flash-loan-enabled reserves and Morpho Blue contract liquidity. Balancer/EIP-3156 adapters are new source modules and are not yet connected to the deployed Finance API.
+- The existing deployed executor performs inventory-backed two-leg V3 swaps; it does **not** implement a flash-loan callback. The new isolated flash executor is not deployed.
 - WalletConnect transaction requests require an external wallet approval. No private key is embedded in the Android app.
+- A shown reserve balance is not a guarantee of loan availability, route profitability or transaction inclusion.
+- Gross spread is not net profit. Gas, L1 data fees, provider fees, slippage, MEV, delay and reverted transaction cost must be included.
 
-## Signing status
+## Required configuration and signing
 
-The currently published APK artifact is a verified **debug-signed** APK for testing. A release-signed APK requires the private signing bundle to be configured as the repository secret `BULLX_ANDROID_SIGNING_BUNDLE`. Do not send that secret to anyone or commit it to source control.
+- `REOWN_PROJECT_ID`: repository Actions secret required to enable Reown AppKit / WalletConnect. Without it, wallet functions remain disabled.
+- The Worker currently validates the activation key against the shared server-side `BULLX_ACCESS_CODE` secret. This baseline does not provide per-user key issuance or a licensing database.
+- Do not put private keys, seed phrases, keystores, signing bundles or live wallet credentials in this repository, APK, public build logs or chat.
+- The currently verified APK baseline is debug-signed. A release-signed APK requires the private Android signing bundle to be configured as the repository secret `BULLX_ANDROID_SIGNING_BUNDLE`; never commit or share the secret.
+
+## Local validation
+
+```bash
+cd flashloan
+npm install
+npm test
+npm run compile
+```
+
+Unit tests and compilation do not replace fork testing, a manual security review or an independent professional audit.

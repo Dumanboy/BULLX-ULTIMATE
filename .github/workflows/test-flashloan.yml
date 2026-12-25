@@ -1,0 +1,61 @@
+name: BULLX Flash Engine CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+    paths:
+      - 'flashloan/**'
+      - '.github/workflows/test-flashloan.yml'
+  pull_request:
+    paths:
+      - 'flashloan/**'
+      - '.github/workflows/test-flashloan.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: flashloan
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: flashloan/package.json
+
+      - name: Install pinned dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+
+      - name: Run deterministic BigInt economics tests
+        run: npm test
+
+      - name: Compile Solidity contracts
+        run: npm run compile
+
+      - name: Verify deployment configuration remains disabled
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const config = JSON.parse(fs.readFileSync('config/providers.example.json', 'utf8'));
+          if (config.liveExecutionEnabled !== false || config.mode !== 'observe') {
+            throw new Error('Example provider configuration must stay observe-only');
+          }
+          for (const [chainId, chain] of Object.entries(config.chains)) {
+            for (const [name, provider] of Object.entries(chain.providers)) {
+              if (provider && typeof provider === 'object' && 'enabled' in provider && provider.enabled !== false) {
+                throw new Error(`Provider ${name} must remain disabled on chain ${chainId}`);
+              }
+            }
+          }
+          console.log('Provider example configuration is observe-only.');
+          NODE
