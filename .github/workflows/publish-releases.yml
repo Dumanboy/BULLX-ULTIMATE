@@ -132,23 +132,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p release-work/v1.9.3/apk release-work/v1.9.3/source
-          gh run download "$RUN_ID" --repo "$REPO" --name BULLX-Android-v1.9.3 --dir release-work/v1.9.3/apk
-          gh run download "$RUN_ID" --repo "$REPO" --name BULLX-Android-Source-1.9.3 --dir release-work/v1.9.3/source
+          mkdir -p release-work/v1.9.4/apk release-work/v1.9.4/source
+          gh run download "$RUN_ID" --repo "$REPO" --name BULLX-Android-v1.9.4 --dir release-work/v1.9.4/apk
+          gh run download "$RUN_ID" --repo "$REPO" --name BULLX-Android-Source-1.9.4 --dir release-work/v1.9.4/source
 
-          apk="$(find release-work/v1.9.3/apk -type f -iname '*.apk' -print -quit)"
+          apk="$(find release-work/v1.9.4/apk -type f -iname '*.apk' -print -quit)"
           if [[ -z "$apk" || ! -s "$apk" ]]; then
-            echo "Verified v1.9.3 APK artifact is missing."
-            find release-work/v1.9.3 -maxdepth 5 -type f -print
+            echo "Verified v1.9.4 APK artifact is missing."
+            find release-work/v1.9.4 -maxdepth 5 -type f -print
             exit 1
           fi
 
-          mkdir -p release-work/v1.9.3/package
-          cp "$apk" release-work/v1.9.3/package/BULLX-Android-v1.9.3-universal-debug.apk
-          (cd release-work/v1.9.3/source && zip -q -r ../BULLX-Android-Source-v1.9.3.zip .)
-          (cd release-work/v1.9.3/package && sha256sum BULLX-Android-v1.9.3-universal-debug.apk > APK-SHA256SUMS.txt)
-          (cd release-work/v1.9.3/package && zip -q -j ../BULLX-Android-v1.9.3-package.zip BULLX-Android-v1.9.3-universal-debug.apk APK-SHA256SUMS.txt)
-          (cd release-work/v1.9.3 && sha256sum BULLX-Android-Source-v1.9.3.zip BULLX-Android-v1.9.3-package.zip package/BULLX-Android-v1.9.3-universal-debug.apk > SHA256SUMS.txt)
+          mkdir -p release-work/v1.9.4/package
+          cp "$apk" release-work/v1.9.4/package/BULLX-Android-v1.9.4-universal-debug.apk
+          (cd release-work/v1.9.4/source && zip -q -r ../BULLX-Android-Source-v1.9.4.zip .)
+          (cd release-work/v1.9.4/package && sha256sum BULLX-Android-v1.9.4-universal-debug.apk > APK-SHA256SUMS.txt)
+          (cd release-work/v1.9.4/package && zip -q -j ../BULLX-Android-v1.9.4-package.zip BULLX-Android-v1.9.4-universal-debug.apk APK-SHA256SUMS.txt)
+          (cd release-work/v1.9.4 && sha256sum BULLX-Android-Source-v1.9.4.zip BULLX-Android-v1.9.4-package.zip package/BULLX-Android-v1.9.4-universal-debug.apk > SHA256SUMS.txt)
 
       - name: Publish or refresh verified Android prerelease
         env:
@@ -158,19 +158,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK=release-work/v1.9.3/package/BULLX-Android-v1.9.3-universal-debug.apk
-          PACKAGE=release-work/v1.9.3/BULLX-Android-v1.9.3-package.zip
-          SOURCE=release-work/v1.9.3/BULLX-Android-Source-v1.9.3.zip
-          SUMS=release-work/v1.9.3/SHA256SUMS.txt
+          APK=release-work/v1.9.4/package/BULLX-Android-v1.9.4-universal-debug.apk
+          PACKAGE=release-work/v1.9.4/BULLX-Android-v1.9.4-package.zip
+          SOURCE=release-work/v1.9.4/BULLX-Android-Source-v1.9.4.zip
+          SUMS=release-work/v1.9.4/SHA256SUMS.txt
 
-          if gh release view v1.9.3 --repo "$REPO" >/dev/null 2>&1; then
-            gh release upload v1.9.3 "$APK" "$PACKAGE" "$SOURCE" "$SUMS" --repo "$REPO" --clobber
+          if gh release view v1.9.4 --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload v1.9.4 "$APK" "$PACKAGE" "$SOURCE" "$SUMS" --repo "$REPO" --clobber
           else
-            gh release create v1.9.3 "$APK" "$PACKAGE" "$SOURCE" "$SUMS" \
+            gh release create v1.9.4 "$APK" "$PACKAGE" "$SOURCE" "$SUMS" \
               --repo "$REPO" \
               --target "$HEAD_SHA" \
-              --title "BULLX Android v1.9.3 — Multi-provider Flash Engine" \
-              --notes "Universal Android 8.0+ test build. Finance screen now documents the new Aave V3, EIP-3156, Morpho Blue and Balancer V2 source adapters. The flash executor is not deployed or enabled for live execution in this release. APK is debug-signed; not a Google Play production release. Includes source snapshot and SHA-256 checksums." \
+              --title "BULLX Android v1.9.4 — Multi-provider Flash Engine" \
+              --notes "Universal Android 8.0+ test build. Finance screen now documents the new Aave V3, EIP-3156, Morpho Blue and Balancer V2 source adapters. The Aave V3/EIP-3156/Morpho/Balancer and V2 flash-swap source executors are not deployed or enabled for live execution. Finance live-data API remains Aave V3/Morpho only. Flashbots sending remains disabled in the APK. APK is debug-signed; not a Google Play production release. Includes source snapshot and SHA-256 checksums." \
               --prerelease
           fi
 
