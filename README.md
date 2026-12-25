@@ -91,3 +91,14 @@ npm run compile
 ```
 
 Unit tests and compilation do not replace fork testing, a manual security review or an independent professional audit.
+
+
+## Android 1.10.1 — Smart Bot notification reliability
+
+- The Smart Bot scans the configured chain options sequentially while its screen is open, at a minimum 16-second interval per request. It is not a guaranteed background service.
+- Alerts are candidate signals from the configured scanner API, filtered by positive estimated net profit after the costs returned by that API. They are not execution simulations or profit guarantees.
+- Notification delivery is now checked against both Android 13+ runtime permission and the system notification setting/channel. The UI distinguishes a detected candidate from a notification actually delivered; it no longer claims an alert was sent when Android blocks it.
+- Repeated route alerts are throttled for 90 seconds.
+- Automated trading and flash-loan execution remain disabled: the repository has no verified deployed Executor address/code hash and the example provider/router allowlists are empty. No live-trading release is claimed.
+
+This build candidate is debug-signed. An independent third-party mobile/contract audit and production signing are still pending.

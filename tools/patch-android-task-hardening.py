@@ -132,7 +132,7 @@ secure_path.write_text(secure)
 check_path = Path("tools/verify-android-mobile-security.py")
 checks = check_path.read_text()
 checks = "\n".join(
-    '    "release version": \'versionCode = 29\' in gradle and \'versionName = "1.10.0"\' in gradle,'
+    '    "release version": \'versionCode = 30\' in gradle and \'versionName = "1.10.1"\' in gradle,'
     if '"release version":' in line else line
     for line in checks.splitlines()
 ) + "\n"
@@ -151,10 +151,10 @@ check_path.write_text(checks)
 import re
 gradle_path = ROOT / "app/build.gradle.kts"
 gradle = gradle_path.read_text()
-gradle, code_count = re.subn(r"versionCode\s*=\s*\d+", "versionCode = 29", gradle, count=1)
-gradle, name_count = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.10.0"', gradle, count=1)
+gradle, code_count = re.subn(r"versionCode\s*=\s*\d+", "versionCode = 30", gradle, count=1)
+gradle, name_count = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.10.1"', gradle, count=1)
 if code_count != 1 or name_count != 1:
     raise SystemExit("Unable to normalize Android release metadata")
 gradle_path.write_text(gradle)
 print("ANDROID_RELEASE_METADATA: " + "\n".join(line.strip() for line in gradle.splitlines() if "versionCode" in line or "versionName" in line))
-print("PATCH_OK: task affinity isolation, obscured-touch rejection, sanitized wallet diagnostics, neutral preference name, version 1.10.0")
+print("PATCH_OK: task affinity isolation, obscured-touch rejection, sanitized wallet diagnostics, neutral preference name, version 1.10.1")
