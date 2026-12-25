@@ -365,6 +365,7 @@ sender='''private object LocalWalletTransactionSender {
 
 '''
 s=rep(s,marker,sender+marker,"local tx signer")
+s=s.replace(chr(92) + chr(36) + "{", chr(36) + "{")
 p.write_text(s)
 
 p=ROOT/"app/build.gradle.kts"; s=p.read_text()
