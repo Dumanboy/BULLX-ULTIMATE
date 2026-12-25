@@ -94,7 +94,7 @@ live_path.write_text(live)
 
 secure_path = APP / "SecurePrefs.kt"
 secure = secure_path.read_text()
-secure = secure.replace("encodedChars.array().fill('\\\\u0000')", "encodedChars.array().fill(0.toByte())")
+secure = secure.replace("encodedChars.array().fill('\\u0000')", "encodedChars.array().fill(0.toByte())")
 secure_path.write_text(secure)
 
 # Keep wallet SDK failure diagnostics in app state, never in logcat with exception objects.
