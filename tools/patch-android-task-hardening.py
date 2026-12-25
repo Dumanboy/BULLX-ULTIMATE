@@ -142,11 +142,15 @@ checks = rep(checks, needle, addition, "security regression additions")
 checks = checks.replace("MOBILE_SECURITY_GUARDS_OK 23/23", "MOBILE_SECURITY_GUARDS_OK 28/28")
 check_path.write_text(checks)
 
-# Bump the next test build.
+# Normalize the release metadata because the preceding hardening patch may already have bumped it.
+import re
 gradle_path = ROOT / "app/build.gradle.kts"
 gradle = gradle_path.read_text()
-gradle = rep(gradle, '        versionCode = 28\n        versionName = "1.9.9"',
-            '        versionCode = 29\n        versionName = "1.10.0"', "security fix release version")
+gradle, code_count = re.subn(r"versionCode\\s*=\\s*\\d+", "versionCode = 29", gradle, count=1)
+gradle, name_count = re.subn(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "1.10.0"', gradle, count=1)
+if code_count != 1 or name_count != 1:
+    raise SystemExit("Unable to normalize Android release metadata")
 gradle_path.write_text(gradle)
+print("ANDROID_RELEASE_METADATA: " + "\\n".join(line.strip() for line in gradle.splitlines() if "versionCode" in line or "versionName" in line))
 
 print("PATCH_OK: task affinity isolation, obscured-touch rejection, sanitized wallet diagnostics, neutral preference name, version 1.10.0")
