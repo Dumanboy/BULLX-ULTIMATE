@@ -14,13 +14,15 @@ function normalizeSignedTransactions(txs) {
     throw new RangeError('bundle must contain 1-' + MAX_BUNDLE_TXS + ' signed transactions');
   }
   let bytes = 0;
-  return txs.map((tx, index) => {
+  const normalized = txs.map((tx, index) => {
     if (typeof tx !== 'string' || !/^0x(?:[0-9a-fA-F]{2})+$/.test(tx)) {
       throw new TypeError('txs[' + index + '] must be a non-empty signed hex transaction');
     }
     bytes += (tx.length - 2) / 2;
+    if (bytes > MAX_BUNDLE_BYTES) throw new RangeError('bundle exceeds ' + MAX_BUNDLE_BYTES + ' bytes');
     return tx;
-  }).filter((tx) => tx && (bytes <= MAX_BUNDLE_BYTES));
+  });
+  return normalized;
 }
 
 function toBlockTag(value, label) {
@@ -29,10 +31,8 @@ function toBlockTag(value, label) {
   return '0x' + block.toString(16);
 }
 
-function buildEthSendBundleRequest({ txs, targetBlock, minTimestamp, maxTimestamp, revertingTxHashes }) {
+function buildEthSendBundleRequest({ txs, targetBlock, minTimestamp, maxTimestamp, revertingTxHashes, replacementUuid, builders }) {
   const normalized = normalizeSignedTransactions(txs);
-  const totalBytes = normalized.reduce((n, tx) => n + (tx.length - 2) / 2, 0);
-  if (totalBytes > MAX_BUNDLE_BYTES) throw new RangeError('bundle exceeds ' + MAX_BUNDLE_BYTES + ' bytes');
   const params = { txs: normalized, blockNumber: toBlockTag(targetBlock, 'targetBlock') };
   if (minTimestamp != null) {
     if (!Number.isSafeInteger(minTimestamp) || minTimestamp < 0) throw new RangeError('minTimestamp must be a non-negative integer');
@@ -48,6 +48,18 @@ function buildEthSendBundleRequest({ txs, targetBlock, minTimestamp, maxTimestam
       throw new TypeError('revertingTxHashes must be an array of 32-byte transaction hashes');
     }
     params.revertingTxHashes = [...revertingTxHashes];
+  }
+  if (replacementUuid != null) {
+    if (typeof replacementUuid !== 'string' || !/^[0-9a-fA-F-]{16,64}$/.test(replacementUuid)) {
+      throw new TypeError('replacementUuid must be a UUID-like string');
+    }
+    params.replacementUuid = replacementUuid;
+  }
+  if (builders != null) {
+    if (!Array.isArray(builders) || builders.some((builder) => typeof builder !== 'string' || !builder.trim())) {
+      throw new TypeError('builders must be an array of registered builder names');
+    }
+    params.builders = [...builders];
   }
   return Object.freeze({ jsonrpc: '2.0', id: 1, method: 'eth_sendBundle', params: [params] });
 }
