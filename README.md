@@ -3,9 +3,9 @@
 Public multi-chain DEX scanner, guarded EVM execution framework and Android console.
 
 - Console/core baseline: **v9.1.0**
-- Latest previously verified Android build: **v1.9.3** (versionCode 22, universal debug-signed APK)
+- Latest previously verified Android build: **v1.9.4** (versionCode 22, universal debug-signed APK)
 - Current integration candidate: **flashloan engine 0.2.0**
-- Android integration candidate: **v1.9.4** (to be released only after the new GitHub Actions build and checks pass)
+- Android integration candidate: **v1.9.5** (activation/settings fix; awaits CI verification) (to be released only after the new GitHub Actions build and checks pass)
 - Android compatibility baseline: **Android 8.0 (API 26) and newer**
 - Repository: https://github.com/Dumanboy/BULLX-ULTIMATE
 
@@ -58,6 +58,14 @@ Before any production use, BULLX still needs:
 5. Independent contract audit, manual deployment review and limited canary testing.
 
 A successful Solidity compile or unit test is not a security audit. No contract deployment, wallet signing, or real transaction was performed as part of this source integration.
+
+## Android activation and settings update (v1.9.5 candidate)
+
+- The Settings page is vertically scrollable, so its actions cannot be clipped below the visible screen on smaller phones.
+- Activation now has a dedicated **Confirm and activate** button. It validates the entered code against the configured server before writing it to Android Keystore; it does not silently reuse a previously saved code when the new field is blank.
+- Connection URLs have a separate Save action, apart from code activation.
+- The Settings page includes the official Telegram support contact **@teltel** with a direct link to `https://t.me/teltel`.
+- Activation reports progress and success/failure status on screen.
 
 ## Android build and download
 
