@@ -60,6 +60,43 @@ main = main.replace(
 )
 main_path.write_text(main)
 
+# Restore complete local secp256k1 key parsing and correct byte-buffer zeroization typing.
+live_path = APP / "LiveTradingScreen.kt"
+live = live_path.read_text()
+live = rep(live, "import org.web3j.crypto.Credentials\n",
+           "import org.web3j.crypto.Credentials\nimport org.web3j.crypto.ECKeyPair\n",
+           "ECKeyPair import")
+scalar_helper = r'''private val SECP256K1_ORDER = BigInteger("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141", 16)
+
+private fun privateKeyToBigInteger(privateKey: CharArray): BigInteger {
+    require(privateKey.size == 64) { "کلید خصوصی باید دقیقاً ۶۴ رقم هگزادسیمال باشد." }
+    val bytes = ByteArray(32)
+    try {
+        for (index in 0 until 32) {
+            val high = Character.digit(privateKey[index * 2], 16)
+            val low = Character.digit(privateKey[index * 2 + 1], 16)
+            require(high >= 0 && low >= 0) { "کلید خصوصی فقط باید شامل ارقام هگزادسیمال باشد." }
+            bytes[index] = ((high shl 4) or low).toByte()
+        }
+        val scalar = BigInteger(1, bytes)
+        require(scalar.signum() > 0 && scalar < SECP256K1_ORDER) {
+            "مقدار کلید خصوصی خارج از محدودهٔ secp256k1 است."
+        }
+        return scalar
+    } finally {
+        bytes.fill(0.toByte())
+    }
+}
+
+'''
+live = rep(live, "private val LiveRpcByChain = mapOf(", scalar_helper + "private val LiveRpcByChain = mapOf(", "secp256k1 private-key parser")
+live_path.write_text(live)
+
+secure_path = APP / "SecurePrefs.kt"
+secure = secure_path.read_text()
+secure = secure.replace("encodedChars.array().fill('\\\\u0000')", "encodedChars.array().fill(0.toByte())")
+secure_path.write_text(secure)
+
 # Keep wallet SDK failure diagnostics in app state, never in logcat with exception objects.
 app_path = APP / "BullxApplication.kt"
 app = app_path.read_text()
@@ -99,9 +136,10 @@ addition = needle + '''    "exported activity protected from task hijacking": 'a
     "obscured touch events blocked": 'FLAG_WINDOW_IS_OBSCURED' in main and 'FLAG_WINDOW_IS_PARTIALLY_OBSCURED' in main,
     "deep-link errors do not log throwable data": 'android.util.Log.e("BULLX", "WalletConnect deep link error", error.throwable)' not in main and 'android.util.Log.e("BULLX", "Unable to process wallet return link", it)' not in main,
     "access-code preference uses neutral non-secret label": 'SECRET_KEY' not in secure and 'ACCESS_CODE_CIPHER_PREF' in secure,
+    "secp256k1 private key parser exists": 'private fun privateKeyToBigInteger(privateKey: CharArray)' in live and 'ECKeyPair' in live,
 '''
 checks = rep(checks, needle, addition, "security regression additions")
-checks = checks.replace("MOBILE_SECURITY_GUARDS_OK 23/23", "MOBILE_SECURITY_GUARDS_OK 27/27")
+checks = checks.replace("MOBILE_SECURITY_GUARDS_OK 23/23", "MOBILE_SECURITY_GUARDS_OK 28/28")
 check_path.write_text(checks)
 
 # Bump the next test build.
