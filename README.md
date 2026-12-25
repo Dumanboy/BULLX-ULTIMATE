@@ -102,3 +102,12 @@ Unit tests and compilation do not replace fork testing, a manual security review
 - Automated trading and flash-loan execution remain disabled: the repository has no verified deployed Executor address/code hash and the example provider/router allowlists are empty. No live-trading release is claimed.
 
 This build candidate is debug-signed. An independent third-party mobile/contract audit and production signing are still pending.
+
+
+## BULLX 1.11.0 — quote analytics and Smart Bot upgrade
+
+This candidate adds a standalone Node.js monitor source, all configured token size/direction scheduling, pair filters, Cross-DEX/Fee-tier classification where API metadata supports it, sanitized quote history, historical quote replay, and a time-ordered threshold heuristic. The Android Smart Bot now has both minimum USD and percentage net-profit thresholds, scan counters and an accurate strategy readiness panel.
+
+Important: the cloud runner is source code only and has not been deployed to Railway. The current Android Smart Bot remains a foreground screen-based scanner. Neither component signs, broadcasts, or submits transactions. The live Finance Worker remains read-only for Aave V3 / Morpho Blue; Balancer V2, EIP-3156, V2 Flash Swap and Flashbots source files are not proof of live API integration. Triangular and new-pool discovery remain disabled.
+
+See [the six-project architecture and license review](docs/BOT_UPSTREAM_REVIEW_2026-12-26.md) and [cloud-monitor setup](bot/README-fa.md). CI tests are available through the BULLX Cloud Monitor workflow. The APK produced by CI is a debug-signed test build, not a Play production-signed package. No third-party security audit is claimed.
