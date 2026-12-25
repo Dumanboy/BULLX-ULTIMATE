@@ -74,11 +74,12 @@ app = rep(
 )
 app = app.replace('Log.w("BULLX", "Reown project ID missing; wallet is safely disabled.")',
                   'WalletRuntime.lastErrorCode.value = "REOWN_PROJECT_ID_MISSING"')
-app = app.replace('Log.e("BULLX", "WalletConnect core initialization failed: " + error.throwable.javaClass.simpleName)',
+dollar = chr(36)
+app = app.replace('Log.e("BULLX", "WalletConnect core initialization failed: ' + dollar + '{error.throwable.javaClass.simpleName}")',
                   'WalletRuntime.lastErrorCode.value = "CORE_" + error.throwable.javaClass.simpleName')
-app = app.replace('Log.e("BULLX", "Reown AppKit initialization failed: " + error.throwable.javaClass.simpleName)',
+app = app.replace('Log.e("BULLX", "Reown AppKit initialization failed: ' + dollar + '{error.throwable.javaClass.simpleName}")',
                   'WalletRuntime.lastErrorCode.value = "APPKIT_" + error.throwable.javaClass.simpleName')
-app = app.replace('Log.e("BULLX", "Wallet SDK unavailable: " + error.javaClass.simpleName)',
+app = app.replace('Log.e("BULLX", "Wallet SDK unavailable: ' + dollar + '{error.javaClass.simpleName}")',
                   'WalletRuntime.lastErrorCode.value = "SDK_" + error.javaClass.simpleName')
 app = app.replace('import android.util.Log\n', '')
 app_path.write_text(app)
