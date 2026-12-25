@@ -23,6 +23,7 @@ const input = {
   sources,
   settings: {
     optimizer: { enabled: true, runs: 300 },
+    viaIR: true,
     outputSelection: {
       '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object'] },
     },
