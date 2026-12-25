@@ -8,6 +8,11 @@ on:
       - 'flashloan/**'
       - 'docs/**'
       - 'tools/**'
+      - 'bot/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'railway.json'
+      - '.github/workflows/test-bot.yml'
 
 permissions:
   contents: read
@@ -16,11 +21,28 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.10.1
+    name: Build and verify BULLX Android 1.11.0
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Node.js for cloud-monitor validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install cloud-monitor dependencies
+        run: npm ci
+
+      - name: Run cloud-monitor test suite
+        run: npm run test:bot
+
+      - name: Syntax-check cloud-monitor modules
+        shell: bash
+        run: for file in bot/src/*.mjs bot/test/*.mjs; do node --check "$file"; done
 
       - name: Download verified Android 1.9.1 source
         uses: actions/download-artifact@v4
@@ -271,6 +293,13 @@ jobs:
           python3 -m py_compile tools/patch-android-bot-notification-status.py
           python3 tools/patch-android-bot-notification-status.py
 
+      - name: Upgrade Smart Bot filters and strategy status to 1.11.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/patch-android-smartbot-pro-plus.py
+          python3 tools/patch-android-smartbot-pro-plus.py
+
       - name: Set up Python for MobSFScan
         uses: actions/setup-python@v5
         with:
@@ -295,7 +324,7 @@ jobs:
       - name: Retain MobSFScan results
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-MobSFScan-1.10.1
+          name: BULLX-Android-MobSFScan-1.11.0
           path: ${{ runner.temp }}/mobsfscan.sarif
           if-no-files-found: error
           retention-days: 30
@@ -303,7 +332,7 @@ jobs:
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.10.1
+          name: BULLX-Android-Source-1.11.0
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -357,12 +386,12 @@ jobs:
           APK=project/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='30' versionName='1.10.1'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='31' versionName='1.11.0'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.10.1-universal-debug.apk
+          cp "$APK" dist/BULLX-Android-v1.11.0-universal-debug.apk
 
       - name: Generate SHA-256 checksum
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
@@ -370,7 +399,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.10.1
+          name: BULLX-Android-v1.11.0
           path: dist/*
           if-no-files-found: error
           retention-days: 90
