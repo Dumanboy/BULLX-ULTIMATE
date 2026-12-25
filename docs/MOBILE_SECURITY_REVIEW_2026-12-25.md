@@ -4,7 +4,7 @@
 
 **INTERNAL HARDENING APPLIED — INDEPENDENT THIRD-PARTY AUDIT PENDING**
 
-This document records code changes and automated checks performed for Android 1.9.9. It is not a penetration-test certificate, a security certification, or an independent auditor's report. No external auditor has been engaged for this build.
+This document records code changes and automated checks performed for Android 1.10.0. It is not a penetration-test certificate, a security certification, or an independent auditor's report. No external auditor has been engaged for this build.
 
 ## Scope reviewed
 
@@ -34,10 +34,27 @@ This document records code changes and automated checks performed for Android 1.
 
 - Static regression checks cover the controls above.
 - Android Gradle compilation and `lintDebug` are run.
-- GitHub CodeQL Java/Kotlin analysis is configured for the build.
+- MobSFScan 1.2.0 Android/Kotlin SAST was executed and the SARIF output was retained as a CI artifact.
+- Android Gradle `lintDebug` and APK package/signature verification are part of the CI gate.
 - APK package/version metadata and APK signature are verified.
 
 These tests only establish that configured automated checks completed. They do not prove the absence of vulnerabilities.
+
+## SAST results and remediation
+
+MobSFScan's first pass returned 13 records. The highest-severity record was Task Hijacking on the exported launcher/deep-link Activity; it also returned notes for tapjacking, screenshot/recents protection, wallet exception logging, an access-code preference label, root detection, SafetyNet attestation, TLS pinning and Certificate Transparency.
+
+A subsequent scan after the source remediations returned 6 informational notes and no error/warning-level finding:
+- Task Hijacking: the exported Activity now uses an isolated task affinity, single-instance launch mode and disallows task reparenting. Dynamic deep-link/WalletConnect regression testing remains necessary.
+- Tapjacking: the Activity rejects obscured and partially obscured touch events. The static rule still reports this because it does not prove runtime dispatch handling.
+- Screenshot/recents: the execution screen sets `FLAG_SECURE` while active. The static rule remains informational and requires device-level verification.
+- Wallet diagnostics: exception objects are no longer logged from the changed WalletConnect paths.
+- Local wallet scalar conversion: a dedicated secp256k1-range-checked parser is used and app-owned temporary byte/character buffers are cleared.
+- Access-code preference identifier: the old `SECRET_KEY` label has been replaced with a neutral preference key name.
+
+The remaining SAST notes concern controls that are not claimed as implemented: root/device-integrity detection (Play Integrity is not integrated), TLS certificate/public-key pinning, and TLS Certificate Transparency. The generic SafetyNet note is not addressed by adding SafetyNet because it is deprecated; a properly configured Play Integrity backend is a separate required integration. The second-pass SARIF is retained in GitHub Actions as `BULLX-Android-MobSFScan-1.10.0`.
+
+SAST findings are static-analysis evidence, not proof of exploitability or proof of safety. Notes about runtime protections must be verified with dynamic tests on actual devices.
 
 ## Known limitations and residual risks
 
