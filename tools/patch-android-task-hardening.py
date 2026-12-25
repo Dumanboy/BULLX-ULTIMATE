@@ -131,11 +131,11 @@ secure_path.write_text(secure)
 # Extend source-level regression checks.
 check_path = Path("tools/verify-android-mobile-security.py")
 checks = check_path.read_text()
-checks = \n".join(
+checks = "\n".join(
     '    "release version": \'versionCode = 29\' in gradle and \'versionName = "1.10.0"\' in gradle,'
     if '"release version":' in line else line
     for line in checks.splitlines()
-) + \n"
+) + "\n"
 needle = '    "screen capture blocked on execution screen": \'WindowManager.LayoutParams.FLAG_SECURE\' in live,\n'
 addition = needle + '''    "exported activity protected from task hijacking": 'android:launchMode="singleInstance"' in manifest and 'android:taskAffinity=""' in manifest and 'android:allowTaskReparenting="false"' in manifest,
     "obscured touch events blocked": 'FLAG_WINDOW_IS_OBSCURED' in main and 'FLAG_WINDOW_IS_PARTIALLY_OBSCURED' in main,
