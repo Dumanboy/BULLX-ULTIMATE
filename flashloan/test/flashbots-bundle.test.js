@@ -75,12 +75,26 @@ test('relay client posts the signed body to the official endpoint', async () => 
   assert.equal(response.result.bundleHash, '0xabc');
 });
 
-test('rejects malformed, oversized-policy and non-Flashbots relay requests', async () => {
+test('accepts optional eth_sendBundle UUID and registered builders', () => {
+  const request = buildEthSendBundleRequest({
+    txs: [SIGNED_TX],
+    targetBlock: 101,
+    replacementUuid: '12345678-1234-1234-abcd-123456789abc',
+    builders: ['builder0x69'],
+  });
+  assert.equal(request.params[0].replacementUuid, '12345678-1234-1234-abcd-123456789abc');
+  assert.deepEqual(request.params[0].builders, ['builder0x69']);
+});
+
+test('rejects malformed, oversized and non-Flashbots relay requests', async () => {
   assert.throws(() => buildEthSendBundleRequest({ txs: ['0xzz'], targetBlock: 1 }), /signed hex/);
   assert.throws(() => buildEthSendBundleRequest({ txs: [], targetBlock: 1 }), /must contain/);
   assert.throws(() => buildEthSendBundleRequest({ txs: [SIGNED_TX], targetBlock: -1 }), /non-negative/);
   assert.throws(() => buildMevSendBundleRequest({ targetBlock: 10, maxBlock: 9, body: [{ tx: SIGNED_TX, canRevert: false }] }), /earlier/);
   assert.throws(() => buildMevSendBundleRequest({ targetBlock: 10, body: [{ tx: SIGNED_TX, canRevert: false }, { tx: SIGNED_TX, canRevert: false }] }), /only one backrun/);
+  const oversized = '0x' + 'ab'.repeat(300_001);
+  assert.throws(() => buildEthSendBundleRequest({ txs: [oversized], targetBlock: 1 }), /exceeds/);
+  assert.throws(() => buildEthCallBundleRequest({ txs: [oversized], targetBlock: 1 }), /exceeds/);
   await assert.rejects(() => callFlashbotsRelay({
     body: { jsonrpc: '2.0', id: 1, method: 'eth_sendBundle', params: [] },
     authPrivateKey: AUTH_KEY,
