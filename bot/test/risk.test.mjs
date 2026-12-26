@@ -41,6 +41,29 @@ test('Morpho Blue zero-fee flash liquidity validates only with explicit flash-lo
   assert.equal(result.available, true);
   assert.equal(result.provider, 'Morpho Blue');
 });
+test('Curve crvUSD ERC-3156 maxFlashLoan and fee snapshot can qualify for an alert', () => {
+  const opportunity = { inputToken: 'crvUSD', inputAmount: '100' };
+  const snapshot = { aave: { assets: [] }, providers: { providers: [{ protocol: 'Curve crvUSD FlashLender', assets: [
+    { symbol: 'crvUSD', decimals: 18, availableLiquidity: '1000', source: 'CURVE_CRVUSD_FLASH', borrowType: 'ERC3156_FLASH_LOAN', feeModel: 'ERC3156_FEE' }
+  ] }] } };
+  const result = hasSupportedFlashCapacity(opportunity, snapshot);
+  assert.equal(result.available, true);
+  assert.equal(result.provider, 'Curve crvUSD FlashLender');
+});
+test('GHO FlashMinter bucket capacity is distinguished from ordinary token balance', () => {
+  const opportunity = { inputToken: 'GHO', inputAmount: '100' };
+  const snapshot = { aave: { assets: [] }, providers: { providers: [{ protocol: 'Aave GHO FlashMinter', assets: [
+    { symbol: 'GHO', decimals: 18, availableLiquidity: '1000', source: 'AAVE_GHO_FLASHMINTER', borrowType: 'ERC3156_FLASH_MINT', feeModel: 'GHO_FLASHMINT_FEE' }
+  ] }] } };
+  assert.equal(hasSupportedFlashCapacity(opportunity, snapshot).available, true);
+});
+test('Balancer vault balance upper-bound is not promoted to confirmed capacity', () => {
+  const opportunity = { inputToken: 'USDC', inputAmount: '100' };
+  const snapshot = { aave: { assets: [] }, providers: { providers: [{ protocol: 'Balancer V2', assets: [
+    { symbol: 'USDC', decimals: 6, availableLiquidity: '1000', source: 'BALANCER_V2_VAULT', borrowType: 'BALANCER_V2_FLASH_LOAN', feeModel: 'FEE_FROM_RECEIVE_FLASH_LOAN_CALLBACK', capacitySemantics: 'VAULT_BALANCE_UPPER_BOUND_NOT_EXECUTABLE_CAPACITY' }
+  ] }] } };
+  assert.equal(hasSupportedFlashCapacity(opportunity, snapshot).available, false);
+});
 test('Morpho ordinary balances are not flash-loan capacity', () => {
   const opportunity = { inputToken: 'WETH', inputAmount: '0.5' };
   const snapshot = { aave: { assets: [] }, providers: { providers: [{ protocol: 'Morpho Blue', assets: [

@@ -1,17 +1,25 @@
-# BULLX Cloud Monitor 1.11.0
+# BULLX Autonomous Scanner 1.12.0
 
-این سرویس Node.js از اپ اندروید جداست. پس از Deploy روی یک میزبان persistent، می‌تواند بدون باز بودن اپ به‌صورت پیوسته Quoteهای API فعلی BULLX را بخواند، ظرفیت قابل‌تأیید Aave/Morpho را بررسی کند، تاریخچه بسازد و هشدار بدهد. این سورس در این تغییر Deploy نشده و هنوز در حال اجرا نیست.
+این سرویس Node.js از اپ اندروید جداست. پس از Deploy روی یک میزبان persistent، می‌تواند بدون باز بودن اپ به‌صورت پیوسته Quoteهای API فعلی BULLX را بخواند، ظرفیت قابل‌تأیید Aave/Morpho را بررسی کند، تاریخچه بسازد و هشدار بدهد. با استقرار شاخهٔ مستقل bot در Railway، سرویس ابری می‌تواند بدون باز بودن اپ اسکن کند؛ این ربات هنوز executor و امضاکنندهٔ تراکنش ندارد.
 
 ## قابلیت‌های پیاده‌سازی‌شده
 
-- دریافت شش شبکه EVM و همه جفت‌ها، جهت‌ها و اندازه‌هایی که API در GET /api/scan-options منتشر می‌کند.
+- دریافت تمام شبکه‌ها، توکن‌ها، جفت‌ها، جهت‌ها و اندازه‌هایی که API در GET /api/scan-options منتشر می‌کند؛ Universe هر ۱۵ دقیقه بازخوانی می‌شود و در خطای موقت، فهرست قبلی حفظ می‌شود.
 - فیلتر whitelist/blacklist جفت‌ها با BOT_PAIR_WHITELIST و BOT_PAIR_BLACKLIST؛ مقادیر comma-separated مانند WETH/USDC یا arbitrum:WETH/USDC.
 - اسکن Quote با حداقل فاصله ۱۵٫۵ ثانیه بین درخواست‌های اسکن، مطابق rate-limit فعلی Worker.
 - طبقه‌بندی Cross-DEX و Fee-tier فقط وقتی metadata واقعی venue/pool/fee از API برگردد.
-- فیلتر سود خالص برحسب USD و درصد؛ تأیید ظرفیت وام فقط بر اساس شاهد صریح API برای Aave V3 یا Morpho Blue Flash Loan.
+- حداقل پیش‌فرض فرصت برای هشدار: ۱ دلار سود خالص تخمینی و ۱٪؛ مقادیر قابل افزایش با Secretهای BOT_MIN_NET_PROFIT_USD و BOT_MIN_NET_PROFIT_PERCENT.
+- بررسی ظرفیت Aave V3، Morpho Blue، Curve crvUSD و GHO FlashMinter فقط با فیلدهای منبع و نوع وام دقیق؛ موجودی Vault در Balancer به‌عنوان سقف تضمین‌شده پذیرفته نمی‌شود.
 - ثبت تاریخچه Quote در JSONL با allowlist فیلدها؛ کلید API، activation code و wallet key ذخیره نمی‌شوند.
 - گزارش /analytics شامل quote replay، pass-rate، mean/median/p95، بدترین Quote منفی و threshold heuristic با holdout زمانی ۷۰/۳۰.
 - cooldown هشدار، سقف هشدار ساعتی، Telegram، توقف/ادامه کنترل‌شده و health/status endpoint.
+
+## دامنه و وضعیت خودکارسازی
+
+- موتور اسکن به‌صورت پیوسته همهٔ شبکه‌ها و دارایی‌هایی را که Worker در `/api/scan-options` منتشر می‌کند، با اندازه‌های اعلام‌شدهٔ همان API گردش می‌دهد و فهرست را هر ۱۵ دقیقه تازه می‌کند.
+- «همهٔ توکن‌ها» به معنی همهٔ دارایی‌های ثبت‌شده در رجیستری BULLX است، نه کشف تمام قراردادهای ERC-20 در تمام زنجیره‌ها.
+- حالت این نسخه `AUTONOMOUS_SCAN_ONLY` است. این مانیتور نمی‌تواند وام بگیرد، کلید را امضا کند یا تراکنش بفرستد؛ برای اجرای واقعی هنوز Executor مستقر و کدبایت تأییدشده، ABI سازگار، adapterهای تأییدشده، RPC و امضاکنندهٔ امن لازم است.
+- معاملات بی‌نهایت، بدون سقف هر معامله و بدون حد زیان روزانه در طراحی امن این ربات وجود ندارد. هر موتور اجرای واقعی باید سقف معامله، حجم روزانه، تعداد معاملات، هزینه گس، لغزش و توقف اضطراری داشته باشد.
 
 ## وضعیت راهبردها
 
@@ -40,14 +48,14 @@ Worker مالی موجود فقط Aave V3 و Morpho Blue را به‌صورت re
 
 ## متغیرهای محیطی
 
-BULLX_API_BASE_URL, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, BOT_AI_TELEGRAM_BRIEF, BOT_ENABLED, BOT_SCAN_INTERVAL_MS, BOT_CAPACITY_REFRESH_MS, BOT_MIN_NET_PROFIT_USD, BOT_MIN_NET_PROFIT_PERCENT, BOT_ALERT_COOLDOWN_MS, BOT_MAX_ALERTS_PER_HOUR, BOT_CONTROL_TOKEN, BOT_DATA_DIR, BOT_PAIR_WHITELIST, BOT_PAIR_BLACKLIST, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+BULLX_API_BASE_URL, BULLX_INTERNAL_SERVICE_TOKEN, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, BOT_AI_TELEGRAM_BRIEF, BOT_ENABLED, BOT_SCAN_INTERVAL_MS, BOT_CAPACITY_REFRESH_MS, BOT_MIN_NET_PROFIT_USD, BOT_MIN_NET_PROFIT_PERCENT, BOT_ALERT_COOLDOWN_MS, BOT_MAX_ALERTS_PER_HOUR, BOT_CONTROL_TOKEN, BOT_DATA_DIR, BOT_PAIR_WHITELIST, BOT_PAIR_BLACKLIST, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
 
-کد فعال‌سازی/شناسه دستگاه و کلید Telegram را فقط به‌صورت Secret در محیط سرویس قرار دهید. کلید خصوصی کیف پول اصلاً برای این سرویس لازم نیست؛ این پروژه متغیر PRIVATE_KEY یا مسیر امضا ندارد.
+توکن سرویس BULLX_INTERNAL_SERVICE_TOKEN را فقط در Secretهای Cloudflare Worker و Railway قرار دهید؛ این توکن صرفاً به endpointهای read-only اسکن و Quote دسترسی دارد. BULLX_ACCESS_CODE و BULLX_DEVICE_ID فقط برای fallback قدیمی‌اند. کلید Telegram نیز فقط Secret باشد. کلید خصوصی کیف پول برای این سرویس استفاده نمی‌شود.
 
 ## راه‌اندازی Railway
 
 1. Repository Dumanboy/BULLX-ULTIMATE را به‌عنوان Persistent Service از شاخه موردنظر Deploy کنید.
-2. BULLX_ACCESS_CODE و BULLX_DEVICE_ID را فقط در Secretهای سرویس ثبت کنید؛ آنها را در Chat یا Source کنترل نسخه قرار ندهید.
+2. BULLX_INTERNAL_SERVICE_TOKEN را یکسان در Secretهای Cloudflare Worker و Railway ثبت کنید؛ آن را در Chat یا Source کنترل نسخه قرار ندهید. دسترسی این توکن فقط برای پنج مسیر اسکن/Quote محدود است.
 3. BOT_CONTROL_TOKEN قوی بسازید؛ BOT_ENABLED=true قرار دهید؛ برای نگهداری تاریخچه Volume را به /data متصل کنید.
 4. پس از تأیید /health و /status، Telegram token و chat ID خودتان را در Secretها قرار دهید.
 5. سرویس را در MONITOR_ONLY نگه دارید؛ هیچ مسیر امضا یا ارسال تراکنش در این کد وجود ندارد.

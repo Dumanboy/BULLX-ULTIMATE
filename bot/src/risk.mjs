@@ -41,17 +41,25 @@ export function hasSupportedFlashCapacity(opportunity, snapshot) {
   if (aave.available) return { ...aave, provider: 'Aave V3' };
   const providers = Array.isArray(snapshot?.providers?.providers) ? snapshot.providers.providers : [];
   const symbol = String(opportunity?.inputToken || '').toUpperCase();
+  const supported = [
+    { source: 'MORPHO_BLUE', borrowType: 'FLASH_LOAN', feeModel: 'ZERO_FEE', label: 'Morpho Blue', reason: 'MORPHO_BLUE_FLASH_LIQUIDITY_CONFIRMED' },
+    { source: 'CURVE_CRVUSD_FLASH', borrowType: 'ERC3156_FLASH_LOAN', feeModel: 'ERC3156_FEE', label: 'Curve crvUSD FlashLender', reason: 'CURVE_ERC3156_FLASH_LIQUIDITY_CONFIRMED' },
+    { source: 'AAVE_GHO_FLASHMINTER', borrowType: 'ERC3156_FLASH_MINT', feeModel: 'GHO_FLASHMINT_FEE', label: 'Aave GHO FlashMinter', reason: 'GHO_FLASHMINT_CAPACITY_CONFIRMED' },
+  ];
   for (const provider of providers) {
-    const protocol = String(provider.protocol || provider.name || '');
-    if (!protocol.toLowerCase().includes('morpho')) continue;
     for (const asset of Array.isArray(provider.assets) ? provider.assets : []) {
       if (String(asset.symbol || '').toUpperCase() !== symbol) continue;
-      if (asset.source !== 'MORPHO_BLUE' || asset.borrowType !== 'FLASH_LOAN' || asset.feeModel !== 'ZERO_FEE') continue;
+      const match = supported.find((item) =>
+        asset.source === item.source && asset.borrowType === item.borrowType && asset.feeModel === item.feeModel);
+      if (!match) continue;
       try {
         const decimals = Number(asset.decimals);
         const amount = parseUnits(opportunity.inputAmount, decimals);
-        const available = parseUnits(asset.availableLiquidity, decimals);
-        if (amount > 0n && amount <= available) return { available: true, reason: 'MORPHO_BLUE_FLASH_LIQUIDITY_CONFIRMED', provider: 'Morpho Blue', asset };
+        const availableText = asset.availableLiquidity ?? asset.maxLoanAmount;
+        const available = parseUnits(availableText, decimals);
+        if (amount > 0n && amount <= available) {
+          return { available: true, reason: match.reason, provider: match.label, asset };
+        }
       } catch {
         // Malformed provider rows cannot authorize a capacity alert.
       }
