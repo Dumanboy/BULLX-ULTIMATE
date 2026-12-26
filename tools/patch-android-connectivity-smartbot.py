@@ -242,6 +242,12 @@ s = rep(s, 'SCAN("اسکن زنده"), FINANCE("Finance"), LIVE("معاملات"
 s = rep(s, '    val context = LocalContext.current\n    val scope = rememberCoroutineScope()',
         '    val context = LocalContext.current\n    val deviceId = remember(context) { SecurePrefs.deviceId(context) }\n    val scope = rememberCoroutineScope()',
         "stable device ID")
+
+# Pass the same persistent install ID to SettingsScreen.
+settings_call = s.index("Page.SETTINGS -> SettingsScreen(")
+settings_insert = settings_call + len("Page.SETTINGS -> SettingsScreen(")
+s = s[:settings_insert] + "\n                        deviceId = deviceId," + s[settings_insert:]
+
 s = rep(s,
 '''    LaunchedEffect(page, serverUrl, accessCode) {
         if (page == Page.SCAN && accessCode.length >= 24 && scanOptions.isEmpty() && !scanOptionsLoading) {''',
@@ -293,7 +299,73 @@ s = s.replace('Text("آدرس داشبورد Markets و Finance (Pages)",', 'Tex
 s = s.replace('Text("https://bullx-ai-console.pages.dev")', 'Text("https://bullx-ai-console.bullx-console.workers.dev")')
 s = s.replace('listOf("1" to "Ethereum", "10" to "Optimism", "137" to "Polygon", "42161" to "Arbitrum", "8453" to "Base")',
               'listOf("1" to "Ethereum", "56" to "BNB Chain", "10" to "Optimism", "137" to "Polygon", "42161" to "Arbitrum", "8453" to "Base")')
+
+# The activation patch creates SettingsScreen; expose and copy the very same UUID
+# used in the authenticated x-bullx-device-id header.
+settings_start = s.index("@Composable\\nprivate fun SettingsScreen(")
+settings_end = s.index("@Composable\\nprivate fun MetricTile(", settings_start)
+settings_ui = s[settings_start:settings_end]
+if settings_ui.count("    currentUrl: String,\\n") != 1:
+    raise SystemExit("SettingsScreen currentUrl parameter was not unique")
+settings_ui = settings_ui.replace(
+    "    currentUrl: String,\\n",
+    "    currentUrl: String,\\n    deviceId: String,\\n",
+    1
+)
+if settings_ui.count('        SectionTitle("تنظیمات BULLX", "مدیریت اتصال‌ها، فعال‌سازی و ارتباط با پشتیبانی")\\n\\n') != 1:
+    raise SystemExit("SettingsScreen title anchor was not unique")
+settings_ui = settings_ui.replace(
+    '        SectionTitle("تنظیمات BULLX", "مدیریت اتصال‌ها، فعال‌سازی و ارتباط با پشتیبانی")\\n\\n',
+    '''        SectionTitle("تنظیمات BULLX", "مدیریت اتصال‌ها، فعال‌سازی و ارتباط با پشتیبانی")
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Color(0xFF20384D))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("شناسه نصب این دستگاه", color = Mint, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(deviceId, color = TextMain, fontSize = 11.sp)
+                Text("این شناسه مخصوص نصب BULLX است، IMEI نیست و با حفظ اطلاعات برنامه پس از به‌روزرسانی ثابت می‌ماند.", color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                OutlinedButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("BULLX Device ID", deviceId))
+                        android.widget.Toast.makeText(context, "شناسه دستگاه کپی شد", android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("کپی شناسه دستگاه")
+                }
+            }
+        }
+
+''',
+    1
+)
+if "val context = LocalContext.current" not in settings_ui:
+    settings_ui = settings_ui.replace(
+        ") {\\n    Column(",
+        ") {\\n    val context = LocalContext.current\\n    Column(",
+        1
+    )
+    if "val context = LocalContext.current" not in settings_ui:
+        raise SystemExit("Could not add SettingsScreen clipboard context")
+s = s[:settings_start] + settings_ui + s[settings_end:]
+
 p.write_text(s)
+
+api = (APP / "BullxApi.kt").read_text()
+main = (APP / "MainActivity.kt").read_text()
+assert "x-bullx-device-id" in api
+assert "deviceId = deviceId" in main
+assert "شناسه نصب این دستگاه" in main
+assert "BULLX Device ID" in main
+assert "serverUrl, accessCode, deviceId, financeProvider" in main
+assert "SmartBotScreen(" in main
+assert 'https://bullx-ai-console.pages.dev' not in (APP / "SecurePrefs.kt").read_text()
+assert "POST_NOTIFICATIONS" in (ROOT / "app/src/main/AndroidManifest.xml").read_text()
+print("PATCH_OK: Worker endpoint migration, device binding, visible/copyable stable install ID, live read-only Finance and Smart Bot.");
 
 # Notification channel and Android 13+ permission.
 p = APP / "BullxApplication.kt"
