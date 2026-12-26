@@ -2,13 +2,14 @@ import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { hasSupportedFlashCapacity, liveExecutionGate, makeOpportunityKey } from './risk.mjs';
+import { hasAaveFlashCapacity, hasSupportedFlashCapacity, liveExecutionGate, makeOpportunityKey } from './risk.mjs';
 import { buildScanTasks, parsePairSet } from './universe.mjs';
 import { createBullxWorkerConnector } from './market-connector.mjs';
 import { appendScanSample, readScanSamples } from './scan-journal.mjs';
 import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } from './strategy-engine.mjs';
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
 import { buildAstraTelegramBrief } from './ai-brief.mjs';
+import { classifyManuelFlashArb, manuelFlashArbStatus } from './manuel-flash-arb.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
@@ -28,6 +29,7 @@ const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 const CONTROL_TOKEN = process.env.BOT_CONTROL_TOKEN || '';
 const BOT_ENABLED = String(process.env.BOT_ENABLED ?? 'true').toLowerCase() !== 'false';
 const BOT_AI_TELEGRAM_BRIEF = String(process.env.BOT_AI_TELEGRAM_BRIEF ?? 'true').toLowerCase() !== 'false';
+const BOT_MANUEL_FLASH_ARB_ENABLED = String(process.env.BOT_MANUEL_FLASH_ARB_ENABLED ?? 'true').toLowerCase() !== 'false';
 const DATA_DIR = path.resolve(process.env.BOT_DATA_DIR || './bot/data');
 
 const PAIR_WHITELIST = parsePairSet(process.env.BOT_PAIR_WHITELIST || '');
@@ -85,7 +87,7 @@ const state = {
   chains: [],
   providerSnapshots: {},
   recentOpportunities: [],
-  strategyCounts: { CROSS_DEX: 0, FEE_TIER: 0, UNCLASSIFIED: 0 },
+  strategyCounts: { CROSS_DEX: 0, FEE_TIER: 0, UNCLASSIFIED: 0, MANUEL_AAVE_V3_UNISWAP_V3_SUSHISWAP_V2: 0 },
   liveExecutionEnabled: executionGate.enabled,
   executionStatus: executionGate.reason,
   paused: !BOT_ENABLED,
@@ -164,7 +166,7 @@ function formatOpportunity(chain, opportunity, provider, strategy) {
   return [
     'BULLX · نامزد آربیتراژ (پایش فقط‌خواندنی)',
     chain + ' · ' + opportunity.pair,
-    'راهبرد: ' + strategy,
+    'راهبرد: ' + (strategy === 'MANUEL_AAVE_V3_UNISWAP_V3_SUSHISWAP_V2' ? 'Manuel Flash Arb · Arbitrum · Aave V3 · Uniswap V3 / SushiSwap V2' : strategy),
     'سود خالص تخمینی: ' + opportunity.netProfitUsd + ' USD (' + opportunity.netProfitPercent + '%)',
     'مقدار: ' + opportunity.inputAmount + ' ' + opportunity.inputToken,
     'خرید: ' + opportunity.buy?.dex + ' → فروش: ' + opportunity.sell?.dex,
@@ -181,7 +183,12 @@ async function handleScanResult(task, result) {
   const capacity = state.providerSnapshots[task.chain] || null;
   let confirmed = 0;
   for (const opportunity of opportunities) {
-    const strategy = classifyOpportunity(opportunity);
+    const manuelRoute = BOT_MANUEL_FLASH_ARB_ENABLED
+      ? classifyManuelFlashArb(task.chain, opportunity)
+      : null;
+    const strategy = manuelRoute
+      ? manuelRoute.strategy
+      : classifyOpportunity(opportunity);
     state.strategyCounts[strategy] = (state.strategyCounts[strategy] || 0) + 1;
     const strategyDecision = evaluateStrategyOpportunity(opportunity, {
       minNetProfitUsd: MIN_NET_USD,
@@ -189,7 +196,14 @@ async function handleScanResult(task, result) {
     });
     if (!strategyDecision.eligible) continue;
     state.totalPositiveCandidates += 1;
-    const capacityCheck = hasSupportedFlashCapacity(opportunity, capacity);
+    // Manuel's route is Aave V3-specific. Other BULLX strategies continue to use
+    // the provider-aware read-only capacity selector already used by the scanner.
+    const aaveCapacity = manuelRoute
+      ? hasAaveFlashCapacity(opportunity, capacity?.aave)
+      : null;
+    const capacityCheck = manuelRoute
+      ? (aaveCapacity.available ? { ...aaveCapacity, provider: 'Aave V3' } : aaveCapacity)
+      : hasSupportedFlashCapacity(opportunity, capacity);
     if (!capacityCheck.available) continue;
     confirmed += 1;
     state.totalCapacityConfirmed += 1;
@@ -216,6 +230,7 @@ async function handleScanResult(task, result) {
       provider: capacityCheck.provider,
       capacity: capacityCheck.asset?.availableLiquidity,
       status: 'OPPORTUNITY_DETECTED_NOT_EXECUTED',
+      integration: manuelRoute ? 'MANUEL_FLASH_ARB' : null,
     };
     state.recentOpportunities.unshift(event);
     state.recentOpportunities = state.recentOpportunities.slice(0, 25);
@@ -316,6 +331,7 @@ function safeStatus() {
     universeRefreshCount: state.universeRefreshCount,
     pairWhitelistCount: PAIR_WHITELIST.size,
     pairBlacklistCount: PAIR_BLACKLIST.size,
+    manuelFlashArb: manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED),
   };
 }
 
@@ -363,6 +379,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/strategies') {
       sendJson(res, 200, { mode: 'AUTONOMOUS_SCAN_ONLY', strategies: strategyRegistry() });
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/integrations') {
+      sendJson(res, 200, {
+        mode: 'AUTONOMOUS_SCAN_ONLY',
+        liveExecutionEnabled: false,
+        integrations: [manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)],
+      });
       return;
     }
     if (req.method === 'POST' && (url.pathname === '/control/pause' || url.pathname === '/control/resume')) {
