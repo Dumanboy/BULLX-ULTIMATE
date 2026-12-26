@@ -304,6 +304,32 @@ jobs:
           python3 -m py_compile tools/patch-android-smartbot-pro-plus.py
           python3 tools/patch-android-smartbot-pro-plus.py
 
+      - name: Restore required Finance provider disclosure for 1.11.2 patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("project/android/app/src/main/java/io/bullx/console/MainActivity.kt")
+          source = path.read_text()
+          anchor = 'SectionTitle("Finance · Flash Loan Desk"'
+          if source.count(anchor) != 1:
+              raise SystemExit("Finance Desk heading must exist exactly once before 1.11.2 patch")
+          start = source.index(anchor)
+          item_end = source.find("\n        }", start)
+          if item_end < 0:
+              raise SystemExit("Finance Desk heading item boundary not found")
+          item_end += len("\n        }")
+          notice = '''
+                  item {
+                      InfoBanner("موتور چندارائه‌دهندهٔ فلش‌لون BULLX در این نسخه به‌صورت ماژول قراردادی و API آماده‌سازی شده است: Aave V3، EIP-3156، Morpho Blue و Balancer V2. این اتصال‌ها هنوز روی شبکه deploy و fork-test نشده‌اند؛ بنابراین این APK فقط دادهٔ خواندنی را نشان می‌دهد و معاملهٔ فلش‌لون واقعی اجرا نمی‌کند.", Warn)
+                  }'''
+          if "موتور چندارائه‌دهندهٔ فلش‌لون BULLX" not in source:
+              source = source[:item_end] + notice + source[item_end:]
+          path.write_text(source)
+          print("BULLX_FINANCE_PREPATCH_DISCLOSURE_OK")
+          PY
+
       - name: Apply scoped Finance, WalletConnect and background Smart Bot fixes (1.11.2)
         shell: bash
         run: |
@@ -312,6 +338,22 @@ jobs:
           grep -n -B 10 -A 16 "Finance provider disclosure" "$RUNNER_TEMP/patch-bullx-finance-wallet-bot-1.11.2.py" || true
           python3 -m py_compile "$RUNNER_TEMP/patch-bullx-finance-wallet-bot-1.11.2.py"
           python3 "$RUNNER_TEMP/patch-bullx-finance-wallet-bot-1.11.2.py"
+
+      - name: Remove legacy Finance notice before live Finance provider patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("project/android/app/src/main/java/io/bullx/console/MainActivity.kt")
+          source = path.read_text()
+          old = '            InfoBanner("منابع متصل و خواندنی: Aave V3 با فلگ flashLoanEnabled در Reserve و Morpho Blue با حداکثر فلش‌لون مبتنی بر موجودی توکن قرارداد اصلی. EIP-3156 و Balancer V2 هنوز منبع زندهٔ متصل در Finance نیستند. این صفحه فقط ظرفیت خواندنی را نمایش می‌دهد و وام یا معامله ارسال نمی‌کند.", Warn)\n'
+          if source.count(old) != 1:
+              raise SystemExit("Expected 1.11.2 Finance notice exactly once before 1.15.0 patch")
+          source = source.replace(old, "", 1)
+          path.write_text(source)
+          print("BULLX_LEGACY_FINANCE_NOTICE_REMOVED")
+          PY
 
       - name: Apply BULLX premium native design (1.11.3)
         shell: bash
