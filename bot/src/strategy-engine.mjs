@@ -1,5 +1,6 @@
 import { evaluateNetOpportunity } from './risk.mjs';
 import { inspectNadirOpportunity } from './nadir-arbitrage-adapter.mjs';
+import { classifyManuelFlashArb } from './manuel-flash-arb.mjs';
 
 function clean(value) {
   return String(value ?? '').trim().toLowerCase();
@@ -11,8 +12,10 @@ function feeTier(value) {
   return Number.isFinite(number) && number >= 0 ? number : null;
 }
 
-export function classifyOpportunity(opportunity) {
+export function classifyOpportunity(opportunity, context = {}) {
   if (!opportunity || typeof opportunity !== 'object') return 'UNCLASSIFIED';
+  const manuel = classifyManuelFlashArb(context.chain ?? opportunity.chainId ?? opportunity.chain, opportunity);
+  if (manuel) return manuel.strategy;
   const upstream = inspectNadirOpportunity(opportunity);
   if (upstream.compatible && upstream.strategy) return upstream.strategy;
 
@@ -30,7 +33,7 @@ export function classifyOpportunity(opportunity) {
 }
 
 export function evaluateStrategyOpportunity(opportunity, options = {}) {
-  const strategy = classifyOpportunity(opportunity);
+  const strategy = classifyOpportunity(opportunity, { chain: options.chain });
   const economics = evaluateNetOpportunity(opportunity, options.minNetProfitUsd ?? 0.5, options.minNetProfitPercent ?? 0.1);
   const upstream = inspectNadirOpportunity(opportunity);
   if (strategy === 'UNCLASSIFIED') return { eligible: false, strategy, reason: 'STRATEGY_METADATA_INCOMPLETE', economics, upstream };
@@ -52,6 +55,8 @@ export function strategyRegistry() {
       description: 'فقط وقتی API برای دو مسیر، DEX یکسان و fee tier متفاوت را صریح برگرداند.' },
     { id: 'nadirAliCompat', name: 'Nadir Ali flash-loan route adapter', status: 'CONNECTED_TO_BULLX_QUOTE_PIPELINE', mode: 'quote-only',
       description: 'نگاشت شش شناسه DEX مخزن NadirAliOfficial به Quoteهای احرازشده BULLX؛ هیچ امضای تراکنشی وارد نشده است.' },
+    { id: 'manuelFlashArb', name: 'Manuel Flash Arb - Arbitrum', status: 'ACTIVE_WHEN_ARBITRUM_AAVE_UNISWAP_V3_SUSHISWAP_V2_METADATA_AND_AAVE_CAPACITY_ARE_PRESENT', mode: 'quote-only',
+      description: 'آداپتر راهبرد پروژهٔ manuelinfosec/flash-arb-bot؛ فقط Quoteهای صریح Uniswap V3 و SushiSwap V2 روی Arbitrum را با ظرفیت خواندنی Aave V3 می‌پذیرد.' },
     { id: 'triangular', name: 'Triangular', status: 'NOT_ENABLED_MISSING_THREE_LEG_QUOTES', mode: 'disabled',
       description: 'تا دریافت سه قیمت متوالی A→B→C→A با مقدارهای دقیق و هزینه هر مرحله فعال نمی‌شود.' },
     { id: 'newPool', name: 'New-pool radar', status: 'NOT_ENABLED_MISSING_CHAIN_EVENT_INDEXER', mode: 'disabled',
