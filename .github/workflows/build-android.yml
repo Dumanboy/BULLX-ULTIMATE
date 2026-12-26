@@ -413,6 +413,23 @@ jobs:
           mobsfscan --help
           mobsfscan --sarif --no-fail --type android --output "$RUNNER_TEMP/mobsfscan.sarif" project/android/app/src/main
           test -s "$RUNNER_TEMP/mobsfscan.sarif"
+          python3 - "$RUNNER_TEMP/mobsfscan.sarif" <<'PY'
+          import json
+          import sys
+          report = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          blocking = [
+              result
+              for run in report.get("runs", [])
+              for result in run.get("results", [])
+              if result.get("level") == "error"
+          ]
+          for finding in blocking:
+              message = finding.get("message", {}).get("text", "")
+              print("BLOCKING_MOBSFSCAN:", finding.get("ruleId", "unknown"), message)
+          if blocking:
+              raise SystemExit(f"MobSFScan found {len(blocking)} blocking error-level issue(s).")
+          print("MOBSFSCAN_BLOCKING_FINDINGS_NONE")
+          PY
 
       - name: Upload MobSFScan SARIF
         uses: github/codeql-action/upload-sarif@v3
