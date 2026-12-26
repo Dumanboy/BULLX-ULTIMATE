@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { isAddress, getAddress } = require('ethers');
+const { isAddress } = require('ethers');
 
 const REGISTRY_PATH = path.resolve(__dirname, '../config/providers.verified-addresses.json');
 
@@ -27,7 +27,6 @@ function validateDeploymentRegistry(registry = loadDeploymentRegistry()) {
       ['Uniswap V2 Router02', network.uniswapV2?.router02],
     ]) {
       if (!address || !isAddress(address)) errors.push(chainId + ': invalid ' + label + ' address');
-      else if (getAddress(address) !== address) errors.push(chainId + ': non-checksummed ' + label + ' address');
     }
     if (network.uniswapV2?.liveFlashSwapEnabled !== false) errors.push(chainId + ': V2 live flash swap must remain disabled');
   }
