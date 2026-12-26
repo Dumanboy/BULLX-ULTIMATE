@@ -31,9 +31,11 @@ activity = xml[activity_start:activity_end + 1]
 if 'android:exported="true"' not in activity:
     raise SystemExit("Expected exported MainActivity; refusing to alter another activity.")
 if 'android:launchMode="singleTask"' in activity:
-    activity = activity.replace('android:launchMode="singleTask"', 'android:launchMode="singleTop"', 1)
-elif 'android:launchMode="singleTop"' not in activity:
-    raise SystemExit("MainActivity launchMode is not singleTask or singleTop.")
+    activity = activity.replace('android:launchMode="singleTask"', 'android:launchMode="singleInstance"', 1)
+elif 'android:launchMode="singleTop"' in activity:
+    activity = activity.replace('android:launchMode="singleTop"', 'android:launchMode="singleInstance"', 1)
+elif 'android:launchMode="singleInstance"' not in activity:
+    raise SystemExit("MainActivity launchMode is not singleTask, singleTop or singleInstance.")
 if 'android:taskAffinity=""' not in activity:
     marker = '            android:exported="true"\n'
     if activity.count(marker) != 1:
@@ -41,8 +43,8 @@ if 'android:taskAffinity=""' not in activity:
     activity = activity.replace(marker, marker + '            android:taskAffinity=""\n', 1)
 xml = xml[:activity_start] + activity + xml[activity_end + 1:]
 manifest.write_text(xml)
-if 'android:launchMode="singleTop"' not in activity or 'android:taskAffinity=""' not in activity:
-    raise SystemExit("MainActivity manifest hardening did not apply.")
+if 'android:launchMode="singleInstance"' not in activity or 'android:taskAffinity=""' not in activity:
+    raise SystemExit("MainActivity singleInstance/taskAffinity hardening did not apply.")
 
 main_activity = Path("project/android/app/src/main/java/io/bullx/console/MainActivity.kt").read_text()
 if "override fun onNewIntent(intent: Intent)" not in main_activity:
@@ -50,4 +52,4 @@ if "override fun onNewIntent(intent: Intent)" not in main_activity:
 new_intent_block = main_activity.split("override fun onNewIntent(intent: Intent)", 1)[1].split("\n    }", 1)[0]
 if "handleWalletDeepLink(intent)" not in new_intent_block:
     raise SystemExit("WalletConnect onNewIntent callback does not route deep links.")
-print("BULLX_WALLET_DEEP_LINK_SINGLE_TOP_HARDENED")
+print("BULLX_WALLET_DEEP_LINK_SINGLE_INSTANCE_HARDENED")
