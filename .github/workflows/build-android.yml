@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.15.0
+    name: Build and verify BULLX Android 1.15.1
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -451,19 +451,25 @@ jobs:
           python3 -m py_compile tools/fix-bullx-localization-import.py
           python3 tools/fix-bullx-localization-import.py
       
-      - name: Add live Finance capacity sources and Android metadata (1.15.0)
+      - name: Set BULLX release version metadata to 1.15.1
         shell: bash
         run: |
           set -euo pipefail
-          base64 -d tools/finance-live-1.15.0.patch.gz.b64 | gzip -dc > "$RUNNER_TEMP/finance-live-1.15.0.patch"
-          git apply --check "$RUNNER_TEMP/finance-live-1.15.0.patch"
-          git apply "$RUNNER_TEMP/finance-live-1.15.0.patch"
-          # Normalize the Finance live-read badge variable after the patch.
-          sed -i 's/isVerifiedRead/isLiveRead/g' project/android/app/src/main/java/io/bullx/console/MainActivity.kt
-          python3 -m py_compile tools/test-finance-live-patch.py
-          python3 tools/test-finance-live-patch.py project/android
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("project/android/app/build.gradle.kts")
+          source = path.read_text()
+          old_name = 'versionName = "1.14.0"'
+          old_code = "versionCode = 39"
+          if source.count(old_name) != 1 or source.count(old_code) != 1:
+              raise SystemExit("Expected 1.14.0 / versionCode 39 exactly once")
+          source = source.replace(old_name, 'versionName = "1.15.1"', 1)
+          source = source.replace(old_code, "versionCode = 41", 1)
+          path.write_text(source)
+          print("BULLX_RELEASE_VERSION_1_15_1_OK")
+          PY
 
-      - name: Add Manuel Flash Arb to Finance Desk after live Finance patch (1.15.1)
+      - name: Add Manuel Flash Arb to Finance Desk (1.15.1)
         shell: bash
         run: |
           set -euo pipefail
@@ -530,7 +536,7 @@ jobs:
       - name: Retain MobSFScan results
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-MobSFScan-1.15.0
+          name: BULLX-Android-MobSFScan-1.15.1
           path: ${{ runner.temp }}/mobsfscan.sarif
           if-no-files-found: error
           retention-days: 30
@@ -538,7 +544,7 @@ jobs:
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.15.0
+          name: BULLX-Android-Source-1.15.1
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -678,7 +684,7 @@ jobs:
           SIGNATURE="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK")"
           grep -F "CN=BULLX Android Release" <<< "$SIGNATURE"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.15.0-universal-release.apk
+          cp "$APK" dist/BULLX-Android-v1.15.1-universal-release.apk
           printf '%s\n' "$SIGNATURE" > dist/BULLX-Android-Release-Certificate.txt
 
       - name: Generate SHA-256 checksum
@@ -687,7 +693,7 @@ jobs:
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.15.0
+          name: BULLX-Android-v1.15.1
           path: dist/*
           if-no-files-found: error
           retention-days: 90
