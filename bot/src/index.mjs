@@ -11,6 +11,7 @@ import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
 const DEVICE_ID = process.env.BULLX_DEVICE_ID || '';
+const INTERNAL_SERVICE_TOKEN = process.env.BULLX_INTERNAL_SERVICE_TOKEN || '';
 const PORT = Number(process.env.PORT || 8080);
 const SCAN_INTERVAL_MS = Math.max(15_500, Number(process.env.BOT_SCAN_INTERVAL_MS || 16_000));
 const CAPACITY_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_CAPACITY_REFRESH_MS || 600_000));
@@ -32,8 +33,11 @@ const PAIR_BLACKLIST = parsePairSet(process.env.BOT_PAIR_BLACKLIST || '');
 
 function apiHeaders() {
   const headers = { accept: 'application/json', 'content-type': 'application/json' };
-  if (ACCESS_CODE) headers['x-bullx-access-code'] = ACCESS_CODE;
-  if (DEVICE_ID) headers['x-bullx-device-id'] = DEVICE_ID;
+  if (INTERNAL_SERVICE_TOKEN) headers.authorization = 'Bearer ' + INTERNAL_SERVICE_TOKEN;
+  else {
+    if (ACCESS_CODE) headers['x-bullx-access-code'] = ACCESS_CODE;
+    if (DEVICE_ID) headers['x-bullx-device-id'] = DEVICE_ID;
+  }
   return headers;
 }
 
@@ -121,7 +125,7 @@ function buildTasks(chains) {
 }
 
 async function loadScanOptions() {
-  if (!ACCESS_CODE || !DEVICE_ID) throw new Error('BULLX owner access code and bound device ID are not configured on the service');
+  if (!INTERNAL_SERVICE_TOKEN && (!ACCESS_CODE || !DEVICE_ID)) throw new Error('BULLX service token or a valid activation code and device ID must be configured');
   const chains = await connector.getScanOptions();
   if (!Array.isArray(chains) || chains.length === 0) throw new Error('BULLX did not return configured scan networks');
   state.chains = chains.map((chain) => ({ id: chain.id, label: chain.label }));
@@ -292,7 +296,8 @@ async function runLoop() {
 function safeStatus() {
   return {
     ...state,
-    apiConfigured: Boolean(ACCESS_CODE && DEVICE_ID),
+    apiConfigured: Boolean(INTERNAL_SERVICE_TOKEN || (ACCESS_CODE && DEVICE_ID)),
+    apiAuthMode: INTERNAL_SERVICE_TOKEN ? 'SCOPED_SERVICE_TOKEN' : (ACCESS_CODE && DEVICE_ID ? 'LICENSE' : 'MISSING'),
     telegramConfigured: Boolean(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID),
     liveExecutionEnabled: false,
     executionStatus: 'BLOCKED: no independently verified deployed Executor and no approved remote signer',
