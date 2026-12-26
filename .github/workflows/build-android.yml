@@ -339,22 +339,6 @@ jobs:
           python3 -m py_compile "$RUNNER_TEMP/patch-bullx-finance-wallet-bot-1.11.2.py"
           python3 "$RUNNER_TEMP/patch-bullx-finance-wallet-bot-1.11.2.py"
 
-      - name: Remove legacy Finance notice before live Finance provider patch
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("project/android/app/src/main/java/io/bullx/console/MainActivity.kt")
-          source = path.read_text()
-          old = '            InfoBanner("منابع متصل و خواندنی: Aave V3 با فلگ flashLoanEnabled در Reserve و Morpho Blue با حداکثر فلش‌لون مبتنی بر موجودی توکن قرارداد اصلی. EIP-3156 و Balancer V2 هنوز منبع زندهٔ متصل در Finance نیستند. این صفحه فقط ظرفیت خواندنی را نمایش می‌دهد و وام یا معامله ارسال نمی‌کند.", Warn)\n'
-          if source.count(old) != 1:
-              raise SystemExit("Expected 1.11.2 Finance notice exactly once before 1.15.0 patch")
-          source = source.replace(old, "", 1)
-          path.write_text(source)
-          print("BULLX_LEGACY_FINANCE_NOTICE_REMOVED")
-          PY
-
       - name: Apply BULLX premium native design (1.11.3)
         shell: bash
         run: |
@@ -451,26 +435,16 @@ jobs:
           python3 -m py_compile tools/fix-bullx-localization-import.py
           python3 tools/fix-bullx-localization-import.py
       
-      - name: Diagnose Finance 1.15 patch against composed Android source
+      - name: Apply live Finance capacity sources and Android metadata (1.15.0)
         shell: bash
         run: |
           set -euo pipefail
           base64 -d tools/finance-live-1.15.0.patch.gz.b64 | gzip -dc > "$RUNNER_TEMP/finance-live-1.15.0.patch"
-          set +e
-          git apply --reject "$RUNNER_TEMP/finance-live-1.15.0.patch"
-          APPLY_STATUS=$?
-          set -e
-          echo "FINANCE_PATCH_APPLY_STATUS=$APPLY_STATUS"
-          REJECT="project/android/app/src/main/java/io/bullx/console/MainActivity.kt.rej"
-          if [ -f "$REJECT" ]; then
-            echo "FINANCE_PATCH_REJECT_BEGIN"
-            cat "$REJECT"
-            echo "FINANCE_PATCH_REJECT_END"
-          fi
-          echo "MAIN_ACTIVITY_FINANCE_CONTEXT_BEGIN"
-          grep -n -i -E 'finance|flash|loan|aave|morpho|وام|فلش|مالی' project/android/app/src/main/java/io/bullx/console/MainActivity.kt | head -160 || true
-          echo "MAIN_ACTIVITY_FINANCE_CONTEXT_END"
-          exit 1
+          git apply --check "$RUNNER_TEMP/finance-live-1.15.0.patch"
+          git apply "$RUNNER_TEMP/finance-live-1.15.0.patch"
+          sed -i 's/isVerifiedRead/isLiveRead/g' project/android/app/src/main/java/io/bullx/console/MainActivity.kt
+          python3 -m py_compile tools/test-finance-live-patch.py
+          python3 tools/test-finance-live-patch.py project/android
 
       - name: Set BULLX release version metadata to 1.15.1
         shell: bash
@@ -480,10 +454,10 @@ jobs:
           from pathlib import Path
           path = Path("project/android/app/build.gradle.kts")
           source = path.read_text()
-          old_name = 'versionName = "1.14.0"'
-          old_code = "versionCode = 39"
+          old_name = 'versionName = "1.15.0"'
+          old_code = "versionCode = 40"
           if source.count(old_name) != 1 or source.count(old_code) != 1:
-              raise SystemExit("Expected 1.14.0 / versionCode 39 exactly once")
+              raise SystemExit("Expected Finance patch metadata 1.15.0 / versionCode 40 exactly once")
           source = source.replace(old_name, 'versionName = "1.15.1"', 1)
           source = source.replace(old_code, "versionCode = 41", 1)
           path.write_text(source)
@@ -498,18 +472,13 @@ jobs:
           from pathlib import Path
           path = Path("project/android/app/src/main/java/io/bullx/console/MainActivity.kt")
           source = path.read_text()
-          lines = source.splitlines()
-          headings = [(i + 1, line.strip()) for i, line in enumerate(lines) if "SectionTitle(" in line]
-          print("BULLX_SECTION_TITLE_CANDIDATES", headings)
-          markers = ("finance", "flash", "loan", "aave", "morpho", "مالی", "وام", "فلش", "ظرفیت")
-          matches = [(line_no, line) for line_no, line in headings if any(m in line.lower() for m in markers)]
-          if len(matches) != 1:
-              raise SystemExit(f"Expected one Finance-related SectionTitle; found {matches}")
-          line_no, line = matches[0]
-          start = sum(len(x) + 1 for x in lines[:line_no - 1])
+          anchor = 'PremiumPageHeader("CAPITAL MARKETS  /  FINANCE", "Finance · Flash Loan Desk"'
+          if source.count(anchor) != 1:
+              raise SystemExit("Finance PremiumPageHeader must exist exactly once after the live Finance patch")
+          start = source.index(anchor)
           item_end = source.find("\n        }", start)
           if item_end < 0:
-              raise SystemExit("Finance SectionTitle item boundary not found")
+              raise SystemExit("Finance PremiumPageHeader item boundary not found")
           item_end += len("\n        }")
           note = '''
                   item {
