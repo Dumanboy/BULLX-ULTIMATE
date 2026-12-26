@@ -10,47 +10,54 @@ async function main() {
 
   const results = [];
   for (const [chainId, network] of Object.entries(registry.networks)) {
-    const rpcUrl = process.env['RPC_' + chainId];
-    if (!rpcUrl) {
+    const rpcUrls = String(process.env['RPC_' + chainId] || '')
+      .split(';').map(value => value.trim()).filter(Boolean);
+    if (!rpcUrls.length) {
       results.push({ chainId: Number(chainId), network: network.name, status: 'SKIPPED_NO_RPC', contracts: [] });
       continue;
     }
-    const provider = new JsonRpcProvider(rpcUrl);
-    try {
-      const actual = Number((await provider.getNetwork()).chainId);
-      if (actual !== Number(chainId)) {
-        results.push({ chainId: Number(chainId), network: network.name, status: 'CHAIN_ID_MISMATCH', actualChainId: actual, contracts: [] });
-        continue;
+    let bestResult = null;
+    for (const rpcUrl of rpcUrls) {
+      const provider = new JsonRpcProvider(rpcUrl);
+      try {
+        const actual = Number((await provider.getNetwork()).chainId);
+        if (actual !== Number(chainId)) {
+          bestResult = { chainId: Number(chainId), network: network.name, status: 'CHAIN_ID_MISMATCH', actualChainId: actual, rpcUrl, contracts: [] };
+          continue;
+        }
+        const contracts = [];
+        for (const [name, address] of [
+          ['Aave V3 Pool', network.aaveV3.pool],
+          ['Aave AddressesProvider', network.aaveV3.addressesProvider],
+          ['Balancer V2 Vault', network.balancerV2.vault],
+          ['Uniswap V2 Factory', network.uniswapV2.factory],
+          ['Uniswap V2 Router02', network.uniswapV2.router02],
+        ]) {
+          const code = await provider.getCode(address);
+          contracts.push({
+            name,
+            address,
+            hasRuntimeCode: code !== '0x',
+            runtimeCodeBytes: code === '0x' ? 0 : (code.length - 2) / 2,
+            runtimeCodeHash: code === '0x' ? null : keccak256(code),
+          });
+        }
+        bestResult = {
+          chainId: Number(chainId),
+          network: network.name,
+          rpcUrl,
+          blockNumber: Number(await provider.getBlockNumber()),
+          status: contracts.every(item => item.hasRuntimeCode) ? 'RUNTIME_CODE_PRESENT' : 'MISSING_RUNTIME_CODE',
+          contracts,
+        };
+        if (bestResult.status === 'RUNTIME_CODE_PRESENT') break;
+      } catch (error) {
+        bestResult = { chainId: Number(chainId), network: network.name, status: 'RPC_ERROR', rpcUrl, error: String(error.message || error).slice(0, 240), contracts: [] };
+      } finally {
+        provider.destroy();
       }
-      const contracts = [];
-      for (const [name, address] of [
-        ['Aave V3 Pool', network.aaveV3.pool],
-        ['Aave AddressesProvider', network.aaveV3.addressesProvider],
-        ['Balancer V2 Vault', network.balancerV2.vault],
-        ['Uniswap V2 Factory', network.uniswapV2.factory],
-        ['Uniswap V2 Router02', network.uniswapV2.router02],
-      ]) {
-        const code = await provider.getCode(address);
-        contracts.push({
-          name,
-          address,
-          hasRuntimeCode: code !== '0x',
-          runtimeCodeBytes: code === '0x' ? 0 : (code.length - 2) / 2,
-          runtimeCodeHash: code === '0x' ? null : keccak256(code),
-        });
-      }
-      results.push({
-        chainId: Number(chainId),
-        network: network.name,
-        blockNumber: Number(await provider.getBlockNumber()),
-        status: contracts.every(item => item.hasRuntimeCode) ? 'RUNTIME_CODE_PRESENT' : 'MISSING_RUNTIME_CODE',
-        contracts,
-      });
-    } catch (error) {
-      results.push({ chainId: Number(chainId), network: network.name, status: 'RPC_ERROR', error: String(error.message || error).slice(0, 240), contracts: [] });
-    } finally {
-      provider.destroy();
     }
+    results.push(bestResult || { chainId: Number(chainId), network: network.name, status: 'RPC_ERROR_NO_ENDPOINTS', contracts: [] });
   }
 
   process.stdout.write(JSON.stringify({
