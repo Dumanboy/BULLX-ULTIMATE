@@ -7,6 +7,7 @@ import { createBullxWorkerConnector } from './market-connector.mjs';
 import { appendScanSample, readScanSamples } from './scan-journal.mjs';
 import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } from './strategy-engine.mjs';
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
+import { buildAstraTelegramBrief } from './ai-brief.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
@@ -34,10 +35,10 @@ const PAIR_BLACKLIST = parsePairSet(process.env.BOT_PAIR_BLACKLIST || '');
 function apiHeaders() {
   const headers = { accept: 'application/json', 'content-type': 'application/json' };
   if (INTERNAL_SERVICE_TOKEN) headers.authorization = 'Bearer ' + INTERNAL_SERVICE_TOKEN;
-  else {
-    if (ACCESS_CODE) headers['x-bullx-access-code'] = ACCESS_CODE;
-    if (DEVICE_ID) headers['x-bullx-device-id'] = DEVICE_ID;
-  }
+  // The currently deployed Worker validates the licensed device headers; send them
+  // alongside the scoped token so the monitor remains compatible during rollout.
+  if (ACCESS_CODE) headers['x-bullx-access-code'] = ACCESS_CODE;
+  if (DEVICE_ID) headers['x-bullx-device-id'] = DEVICE_ID;
   return headers;
 }
 
@@ -233,7 +234,17 @@ async function handleScanResult(task, result) {
     state.recentOpportunities = state.recentOpportunities.slice(0, 25);
     log('positive_net_candidate', event);
     try {
-      if (await sendTelegramMessage(formatOpportunity(task.chain, opportunity, capacityCheck.provider, strategy))) {
+      let telegramText = formatOpportunity(task.chain, opportunity, capacityCheck.provider, strategy);
+      try {
+        const aiBrief = await buildAstraTelegramBrief(apiRequest, event);
+        if (aiBrief?.answer) {
+          const label = aiBrief.provider === 'VERCEL_AI_GATEWAY' ? 'GPT-6.3 Astra' : 'BULLX AI';
+          telegramText += '\\n\\n' + label + ': ' + aiBrief.answer;
+        }
+      } catch (aiError) {
+        log('astra_telegram_brief_failed', { error: String(aiError?.message || aiError).slice(0, 180) });
+      }
+      if (await sendTelegramMessage(telegramText)) {
         state.totalAlertsSent += 1;
         log('telegram_alert_delivered', { chain: task.chain, pair: opportunity.pair, strategy });
       }
