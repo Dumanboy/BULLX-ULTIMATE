@@ -439,24 +439,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("project/android/app/src/main/java/io/bullx/console/MainActivity.kt")
-          source = path.read_text()
-          old = '''        item {
-            InfoBanner("منابع متصل و خواندنی: Aave V3 با فلگ flashLoanEnabled در Reserve و Morpho Blue با حداکثر فلش‌لون مبتنی بر موجودی توکن قرارداد اصلی. EIP-3156 و Balancer V2 هنوز منبع زندهٔ متصل در Finance نیستند. این صفحه فقط ظرفیت خواندنی را نمایش می‌دهد و وام یا معامله ارسال نمی‌کند.", Warn)
-        }
-          '''
-          new = old + '''        item {
-            InfoBanner("V2 Flash Swap و Flashbots نیز به‌صورت کد منبع مستقل اضافه شده‌اند؛ هنوز Deploy، Fork-test و به API مالی Cloudflare متصل نیستند. ارسال Private Bundle در این نسخه خاموش است و هیچ معامله‌ای از این قابلیت‌ها انجام نمی‌شود.", Warn)
-        }
-          '''
-          if source.count(old) != 1:
-              raise SystemExit("Expected the existing Finance provider disclosure exactly once")
-          source = source.replace(old, new, 1)
-          path.write_text(source)
-          print("BULLX_FINANCE_CONTEXT_RESTORED")
-          PY
+          python3 -m py_compile tools/restore-finance-v2-context.py
+          python3 tools/restore-finance-v2-context.py
           base64 -d tools/finance-live-1.15.0.patch.gz.b64 | gzip -dc > "$RUNNER_TEMP/finance-live-1.15.0.patch"
           git apply --check "$RUNNER_TEMP/finance-live-1.15.0.patch"
           git apply "$RUNNER_TEMP/finance-live-1.15.0.patch"
