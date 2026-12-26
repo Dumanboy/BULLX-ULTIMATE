@@ -1,0 +1,30 @@
+name: Test BULLX Cloud Monitor
+on:
+  push:
+    paths:
+      - 'bot/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'railway.json'
+      - '.github/workflows/test-bot.yml'
+  pull_request:
+    paths:
+      - 'bot/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'railway.json'
+      - '.github/workflows/test-bot.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:bot
+      - run: for file in bot/src/*.mjs bot/test/*.mjs; do node --check "$file"; done

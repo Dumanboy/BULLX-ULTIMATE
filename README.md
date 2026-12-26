@@ -1,66 +1,85 @@
 # BULLX Ultimate
 
-Public GitHub project for the BULLX multi-chain console.
+Public multi-chain DEX scanner, guarded EVM execution framework and Android console.
 
-- Existing console/core baseline: **v9.1.0**
-- Latest previously verified Android build: **v1.9.1** (versionCode **20**, debug-signed)
-- Current flash-engine integration candidate: **0.1.0**
-- Android target in the integration branch: **v1.9.3** (not a release until the build workflow passes)
+- Console/core baseline: **v9.1.0**
+- Latest previously verified Android build: **v1.9.4** (versionCode 22, universal debug-signed APK)
+- Current integration candidate: **flashloan engine 0.2.0**
+- Android integration candidate: **v1.9.5** (activation/settings fix; awaits CI verification) (to be released only after the new GitHub Actions build and checks pass)
 - Android compatibility baseline: **Android 8.0 (API 26) and newer**
 - Repository: https://github.com/Dumanboy/BULLX-ULTIMATE
 
-## Multi-provider flash-loan engine (integration candidate)
+## Source modules in this integration candidate
 
-A new isolated `flashloan/` module adds the provider callbacks and execution interfaces for:
+The isolated `flashloan/` module contains source-level primitives for:
 
-- **Aave V3** — `flashLoanSimple` / `executeOperation`
-- **EIP-3156** — generic `maxFlashLoan`, `flashFee` and `onFlashLoan`
-- **Morpho Blue** — native `flashLoan` / `onMorphoFlashLoan` callback
-- **Balancer V2** — `flashLoan` / `receiveFlashLoan` callback
-- **Uniswap V3-compatible swap adapter** — a separate allowlisted instance per reviewed router
-- **Profit and capacity utilities** — integer-only calculations and read-only liquidity probes
+- **Aave V3** — `flashLoanSimple` / `executeOperation`.
+- **EIP-3156** — generic `maxFlashLoan`, `flashFee` and `onFlashLoan`.
+- **Morpho Blue** — `flashLoan` / `onMorphoFlashLoan`.
+- **Balancer V2** — `flashLoan` / `receiveFlashLoan`.
+- **Uniswap V3-style adapter** — allowlisted single-leg adapter.
+- **Uniswap V2-style flash swap** — a separate `BullxUniswapV2FlashSwapExecutor.sol`, canonical factory/pair validation, authenticated callback, per-factory fee ratio, two allowlisted swap routers, per-leg minimum outputs, fixed profit recipient, operator controls and pause.
+- **Flashbots relay primitives** — `eth_sendBundle`, `eth_callBundle`, and `mev_sendBundle` payload builders, dedicated EIP-191 auth signature, and an opt-in relay client that accepts already-signed transactions only.
+- **Integer-only quote/economics utilities** — V2 reserve math, pair-fee-aware same-token repayment, loan limits and net-profit cost deductions.
 
-The executor is designed around one atomic asset route, bounded route length, allowlisted providers/assets/adapters, callback authentication, per-leg minimum outputs, a fee ceiling, transaction deadline, daily volume/trade caps, cooldown, pause control and a fixed profit recipient.
+The V2 flash-swap route is distinct from a lender's atomic flash loan: it borrows from an AMM pair and has to restore the pair's invariant during the callback. Flashbots is private transaction orderflow infrastructure, **not** a lender, liquidity source, or guarantee of inclusion.
 
-**Important status:** this is a source-level execution framework. It has not been deployed to any chain, and no provider or router address is enabled in the example configuration. The Android app must not describe it as a live flash-loan trader until deployment addresses are verified, fork tests pass, transaction monitoring and kill-switches are operational, and an independent contract audit is complete. A successful Solidity compile is not a security audit.
+## Review of the ten source references supplied so far
 
-See [the Persian integration guide](flashloan/README-fa.md) and [source provenance notice](flashloan/NOTICE.md).
+Six new source repositories were inspected for code structure, maintenance state and licenses; four prior references were reviewed in the earlier integration step.
 
-## Scope of the four supplied GitHub links
+| Source | Findings and disposition |
+|---|---|
+| `manuelinfosec/flash-arb-bot` | MIT / Aave V3 / Solidity 0.8.20. Architecture reference; no verbatim source copied. |
+| `AleRapchan/flash-swap-arbitrage-bot` | AGPL-3.0, unmaintained proof-of-concept. No code copied or vendored. |
+| `Haehnchen/uniswap-arbitrage-flash-swap` | MIT / old Solidity 0.6 V2 callbacks. Mechanics reference; modern implementation written separately. |
+| `pedrobergamini/flashloaner-contract` | No top-level LICENSE found in inspected repository. Technical reference only; no source copied. |
+| `johngrantuk/aaveFlashLoan` | MIT / 2018 Aave V1 and Solidity 0.5. Historical flow reference only; no source copied. |
+| `flashbots/simple-arbitrage` | No top-level LICENSE found in inspected repository. Bundle/searcher architecture reference only; no source copied. |
+| `samnang/flash-loan-examples` | MIT educational examples; callback/interface reference only. |
+| `AryaSingh22/The-Flash-Loan` | Polygon V2 research reference; README describes code as unaudited; implementation not copied. |
+| `topics/crypto-collateral-loans` | GitHub discovery topic, not a lender SDK or protocol. |
+| `topics/flash-loan-btc` | GitHub discovery topic, not a BTC loan protocol. |
 
-- `samnang/flash-loan-examples` is an MIT-licensed educational repository. Its EIP-3156 interface and callback flow were used as a reference; its demo lender/minter contracts were not copied into the execution path.
-- `AryaSingh22/The-Flash-Loan` is a Polygon V2 research/execution example. Its README calls the transactions unaudited; BULLX uses it as an architectural/research reference and does not copy its implementation.
-- `topics/crypto-collateral-loans` is a GitHub topic page, not a software library. Collateral-backed borrowing is distinct from a same-transaction flash loan.
-- `topics/flash-loan-btc` is also a topic page, not a BTC loan protocol. Search results included fake-wallet/fake-balance utilities; those are not integrated. Native Bitcoin flash loans are not an EVM flash-loan provider feature.
+Absence of an explicit license is not permission to copy or redistribute source. The AGPL repository was not vendored, and BULLX has not accepted its AGPL obligations through this integration. Detailed provenance is documented in [THIRD_PARTY_INTEGRATION_REVIEW_2026-12-25.md](docs/THIRD_PARTY_INTEGRATION_REVIEW_2026-12-25.md), [NOTICE.md](flashloan/NOTICE.md), and the [Persian technical guide](flashloan/README-fa.md).
 
-## Previously verified Android 1.9.1 fixes
+## Execution and deployment status — important
+
+**The new V2 Flash Swap executor and Flashbots client are source-level integration candidates only.** They are not deployed to any chain and they are not connected to the Cloudflare Finance API or Android transaction workflow. All new V2 factories/routers/assets and Flashbots submission settings remain disabled in the example configuration. The Android app must not describe source-level support as live borrowing, live liquidity, or live trading.
+
+The Android Finance API currently reads **Aave V3 and Morpho Blue only**. EIP-3156 and Balancer probes/callbacks exist in source but are not yet integrated with live Finance data. The V2 pair probe returns a pair reserve upper bound, not a guaranteed executable loan amount. Flashbots bundle sending requires an external operator to provide signed transactions; no private key is embedded in the Android app.
+
+Before any production use, BULLX still needs:
+
+1. Official deployment registry lookups for each chain, runtime bytecode verification and current per-factory V2 swap-fee verification.
+2. Fork tests for each provider/factory/chain, including callback spoofing/replay, router failure, fee mismatch, slippage loss, malformed tokens and emergency pause.
+3. Finance API integration with block number, source timestamp, token decimals, stale-data handling and provider-specific fee/eligibility.
+4. Bundle simulation at the target state/block and net-profit calculations including gas, L1 data, flash fee, slippage and MEV reserve.
+5. Independent contract audit, manual deployment review and limited canary testing.
+
+A successful Solidity compile or unit test is not a security audit. No contract deployment, wallet signing, or real transaction was performed as part of this source integration.
+
+## Android activation and settings update (v1.9.5 candidate)
+
+- The Settings page is vertically scrollable, so its actions cannot be clipped below the visible screen on smaller phones.
+- Activation now has a dedicated **Confirm and activate** button. It validates the entered code against the configured server before writing it to Android Keystore; it does not silently reuse a previously saved code when the new field is blank.
+- Connection URLs have a separate Save action, apart from code activation.
+- The Settings page includes the official Telegram support contact **@teltel** with a direct link to `https://t.me/teltel`.
+- Activation reports progress and success/failure status on screen.
+
+## Android build and download
+
+The Android workflow downloads the previously verified 1.9.1 source snapshot, applies the console and Finance status changes, builds a universal debug APK, and verifies package name, version code/name, Android SDK metadata and APK signature. The new candidate build is **v1.9.4**. Branch builds upload a GitHub Actions artifact; a GitHub prerelease is created only after the matching build runs successfully on `main`.
+
+A debug-signed APK is for testing and is not a Google Play production release. The release signing bundle must never be committed to this repository. A production-signed package requires a separately managed Android signing secret.
+
+## Existing Android safety baseline
 
 - Activation code is checked against the configured server using `x-bullx-access-code` and saved only after a valid response.
 - The access code is stored locally using Android Keystore-backed AES/GCM encryption.
 - Reown/WalletConnect initialization is skipped when `REOWN_PROJECT_ID` is missing or blank; wallet functions remain unavailable until configured.
 - Wallet deep links are ignored while WalletConnect is unavailable.
-- The Android debug APK is universal for Android 8.0+ (minimum SDK 26).
-
-## Android build and download
-
-Open **Actions → Build BULLX Android APK** to build the integration candidate. The workflow verifies package name, versionCode/versionName, minSdk/targetSdk metadata and APK signature before uploading the artifact. The integration candidate adds an explicit Finance-screen status disclosure: the flash-loan engine is not yet deployed or enabled for real execution.
-
-A successful workflow artifact is a debug-signed test build; it is not a Google Play release. The release workflow publishes the matching GitHub prerelease only after a successful build on `main`.
-
-## Existing Finance and transaction limits
-
-- The previously deployed Finance API reads Aave V3 flash-loan-enabled reserves and Morpho Blue contract liquidity. Balancer/EIP-3156 adapters are new source modules and are not yet connected to the deployed Finance API.
-- The existing deployed executor performs inventory-backed two-leg V3 swaps; it does **not** implement a flash-loan callback. The new isolated flash executor is not deployed.
-- WalletConnect transaction requests require an external wallet approval. No private key is embedded in the Android app.
-- A shown reserve balance is not a guarantee of loan availability, route profitability or transaction inclusion.
-- Gross spread is not net profit. Gas, L1 data fees, provider fees, slippage, MEV, delay and reverted transaction cost must be included.
-
-## Required configuration and signing
-
-- `REOWN_PROJECT_ID`: repository Actions secret required to enable Reown AppKit / WalletConnect. Without it, wallet functions remain disabled.
-- The Worker currently validates the activation key against the shared server-side `BULLX_ACCESS_CODE` secret. This baseline does not provide per-user key issuance or a licensing database.
-- Do not put private keys, seed phrases, keystores, signing bundles or live wallet credentials in this repository, APK, public build logs or chat.
-- The currently verified APK baseline is debug-signed. A release-signed APK requires the private Android signing bundle to be configured as the repository secret `BULLX_ANDROID_SIGNING_BUNDLE`; never commit or share the secret.
+- The APK is universal for Android 8.0+ (minimum SDK 26).
 
 ## Local validation
 
@@ -72,3 +91,23 @@ npm run compile
 ```
 
 Unit tests and compilation do not replace fork testing, a manual security review or an independent professional audit.
+
+
+## Android 1.10.1 — Smart Bot notification reliability
+
+- The Smart Bot scans the configured chain options sequentially while its screen is open, at a minimum 16-second interval per request. It is not a guaranteed background service.
+- Alerts are candidate signals from the configured scanner API, filtered by positive estimated net profit after the costs returned by that API. They are not execution simulations or profit guarantees.
+- Notification delivery is now checked against both Android 13+ runtime permission and the system notification setting/channel. The UI distinguishes a detected candidate from a notification actually delivered; it no longer claims an alert was sent when Android blocks it.
+- Repeated route alerts are throttled for 90 seconds.
+- Automated trading and flash-loan execution remain disabled: the repository has no verified deployed Executor address/code hash and the example provider/router allowlists are empty. No live-trading release is claimed.
+
+This build candidate is debug-signed. An independent third-party mobile/contract audit and production signing are still pending.
+
+
+## BULLX 1.11.0 — quote analytics and Smart Bot upgrade
+
+This candidate adds a standalone Node.js monitor source, all configured token size/direction scheduling, pair filters, Cross-DEX/Fee-tier classification where API metadata supports it, sanitized quote history, historical quote replay, and a time-ordered threshold heuristic. The Android Smart Bot now has both minimum USD and percentage net-profit thresholds, scan counters and an accurate strategy readiness panel.
+
+Important: the cloud runner is source code only and has not been deployed to Railway. The current Android Smart Bot remains a foreground screen-based scanner. Neither component signs, broadcasts, or submits transactions. The live Finance Worker remains read-only for Aave V3 / Morpho Blue; Balancer V2, EIP-3156, V2 Flash Swap and Flashbots source files are not proof of live API integration. Triangular and new-pool discovery remain disabled.
+
+See [the six-project architecture and license review](docs/BOT_UPSTREAM_REVIEW_2026-12-26.md) and [cloud-monitor setup](bot/README-fa.md). CI tests are available through the BULLX Cloud Monitor workflow. The APK produced by CI is a debug-signed test build, not a Play production-signed package. No third-party security audit is claimed.
