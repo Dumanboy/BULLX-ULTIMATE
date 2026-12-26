@@ -2,11 +2,12 @@ import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { hasSupportedFlashCapacity, liveExecutionGate, makeOpportunityKey } from './risk.mjs';
+import { hasAaveFlashCapacity, hasSupportedFlashCapacity, liveExecutionGate, makeOpportunityKey } from './risk.mjs';
 import { createBullxWorkerConnector } from './market-connector.mjs';
 import { appendScanSample, readScanSamples } from './scan-journal.mjs';
 import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } from './strategy-engine.mjs';
 import { inspectNadirOpportunity, nadirIntegrationStatus } from './nadir-arbitrage-adapter.mjs';
+import { classifyManuelFlashArb, manuelFlashArbStatus } from './manuel-flash-arb.mjs';
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
 import { buildAstraTelegramBrief } from './ai-brief.mjs';
 import { buildWorkerApiHeaders } from './worker-auth.mjs';
@@ -27,6 +28,7 @@ const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 const CONTROL_TOKEN = process.env.BOT_CONTROL_TOKEN || '';
 const BOT_ENABLED = String(process.env.BOT_ENABLED ?? 'true').toLowerCase() !== 'false';
 const BOT_AI_TELEGRAM_BRIEF = String(process.env.BOT_AI_TELEGRAM_BRIEF ?? 'true').toLowerCase() !== 'false';
+const BOT_MANUEL_FLASH_ARB_ENABLED = String(process.env.BOT_MANUEL_FLASH_ARB_ENABLED ?? 'true').toLowerCase() !== 'false';
 const DATA_DIR = path.resolve(process.env.BOT_DATA_DIR || './bot/data');
 
 function parsePairSet(value) {
@@ -79,7 +81,7 @@ const state = {
   chains: [],
   providerSnapshots: {},
   recentOpportunities: [],
-  strategyCounts: { CROSS_DEX: 0, FEE_TIER: 0, UNCLASSIFIED: 0 },
+  strategyCounts: { CROSS_DEX: 0, FEE_TIER: 0, UNCLASSIFIED: 0, MANUEL_AAVE_V3_UNISWAP_V3_SUSHISWAP_V2: 0 },
   liveExecutionEnabled: executionGate.enabled,
   executionStatus: executionGate.reason,
   paused: !BOT_ENABLED,
@@ -175,7 +177,7 @@ function formatOpportunity(chain, opportunity, provider, strategy) {
   return [
     'BULLX · نامزد آربیتراژ (پایش فقط‌خواندنی)',
     chain + ' · ' + opportunity.pair,
-    'راهبرد: ' + strategy,
+    'راهبرد: ' + (strategy === 'MANUEL_AAVE_V3_UNISWAP_V3_SUSHISWAP_V2' ? 'Manuel Flash Arb · Arbitrum · Aave V3 · Uniswap V3 / SushiSwap V2' : strategy),
     'سود خالص تخمینی: ' + opportunity.netProfitUsd + ' USD (' + opportunity.netProfitPercent + '%)',
     'مقدار: ' + opportunity.inputAmount + ' ' + opportunity.inputToken,
     'خرید: ' + opportunity.buy?.dex + ' → فروش: ' + opportunity.sell?.dex,
@@ -194,15 +196,24 @@ async function handleScanResult(task, result) {
   for (const opportunity of opportunities) {
     const nadirRoute = inspectNadirOpportunity(opportunity);
     if (nadirRoute.compatible) state.totalNadirCompatibleCandidates += 1;
-    const strategy = classifyOpportunity(opportunity);
+    const manuelRoute = BOT_MANUEL_FLASH_ARB_ENABLED
+      ? classifyManuelFlashArb(task.chain, opportunity)
+      : null;
+    const strategy = manuelRoute
+      ? manuelRoute.strategy
+      : classifyOpportunity(opportunity, { chain: task.chain });
     state.strategyCounts[strategy] = (state.strategyCounts[strategy] || 0) + 1;
     const strategyDecision = evaluateStrategyOpportunity(opportunity, {
+      chain: task.chain,
       minNetProfitUsd: MIN_NET_USD,
       minNetProfitPercent: MIN_NET_PERCENT,
     });
     if (!strategyDecision.eligible) continue;
     state.totalPositiveCandidates += 1;
-    const capacityCheck = hasSupportedFlashCapacity(opportunity, capacity);
+    const aaveCapacity = manuelRoute ? hasAaveFlashCapacity(opportunity, capacity?.aave) : null;
+    const capacityCheck = manuelRoute
+      ? (aaveCapacity.available ? { ...aaveCapacity, provider: 'Aave V3' } : aaveCapacity)
+      : hasSupportedFlashCapacity(opportunity, capacity);
     if (!capacityCheck.available) continue;
     confirmed += 1;
     state.totalCapacityConfirmed += 1;
@@ -229,6 +240,7 @@ async function handleScanResult(task, result) {
       provider: capacityCheck.provider,
       capacity: capacityCheck.asset?.availableLiquidity,
       status: 'OPPORTUNITY_DETECTED_NOT_EXECUTED',
+      integration: manuelRoute ? 'MANUEL_FLASH_ARB' : 'NADIR_COMPATIBLE_OR_NATIVE',
       upstreamIntegration: {
         source: nadirRoute.source,
         compatible: nadirRoute.compatible,
@@ -328,7 +340,8 @@ function safeStatus() {
     minimumNetProfitPercent: MIN_NET_PERCENT,
     pairWhitelistCount: PAIR_WHITELIST.size,
     pairBlacklistCount: PAIR_BLACKLIST.size,
-    integrations: [nadirIntegrationStatus()],
+    integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)],
+    manuelFlashArb: manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED),
   };
 }
 
@@ -352,7 +365,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
-      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage'] });
+      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum'] });
       return;
     }
     if (req.method === 'GET' && (url.pathname === '/status' || url.pathname === '/analytics')) {
@@ -375,7 +388,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (req.method === 'GET' && url.pathname === '/integrations') {
-      sendJson(res, 200, { mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, integrations: [nadirIntegrationStatus()] });
+      sendJson(res, 200, { mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)] });
       return;
     }
     if (req.method === 'GET' && url.pathname === '/strategies') {
