@@ -97,15 +97,15 @@ screen = replace_once(screen,
 
 SCREEN.write_text(screen)
 gradle = GRADLE.read_text()
-gradle, code_count = re.subn(r"versionCode\s*=\s*30", "versionCode = 31", gradle, count=1)
-gradle, name_count = re.subn(r'versionName\s*=\s*"1\.10\.1"', 'versionName = "1.11.0"', gradle, count=1)
+gradle, code_count = re.subn(r"versionCode\s*=\s*30", "versionCode = 32", gradle, count=1)
+gradle, name_count = re.subn(r'versionName\s*=\s*"1\.10\.1"', 'versionName = "1.11.1"', gradle, count=1)
 if code_count != 1 or name_count != 1:
-    raise SystemExit("Android source must be version 1.10.1/code 30 before 1.11.0 upgrade")
+    raise SystemExit("Android source must be version 1.10.1/code 30 before 1.11.1 upgrade")
 GRADLE.write_text(gradle)
 
 assert 'minimumNetUsd' in screen
 assert 'netProfitUsd?.toBigDecimalOrNull()' in screen
 assert 'Triangular · غیرفعال' in screen
 assert 'New-pool radar · غیرفعال' in screen
-assert 'versionCode = 31' in gradle and 'versionName = "1.11.0"' in gradle
-print("ANDROID_SMARTBOT_PRO_PLUS_OK: USD+percent filters, counters, strategy disclosure, v1.11.0/code31")
+assert 'versionCode = 32' in gradle and 'versionName = "1.11.1"' in gradle
+print("ANDROID_SMARTBOT_PRO_PLUS_OK: USD+percent filters, counters, strategy disclosure, v1.11.1/code31")

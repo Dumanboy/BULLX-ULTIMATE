@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.11.0
+    name: Build and verify BULLX Android 1.11.1
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -304,7 +304,7 @@ jobs:
           python3 -m py_compile tools/patch-android-bot-notification-status.py
           python3 tools/patch-android-bot-notification-status.py
 
-      - name: Upgrade Smart Bot filters and strategy status to 1.11.0
+      - name: Upgrade Smart Bot filters and strategy status to 1.11.1
         shell: bash
         run: |
           set -euo pipefail
@@ -335,7 +335,7 @@ jobs:
       - name: Retain MobSFScan results
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-MobSFScan-1.11.0
+          name: BULLX-Android-MobSFScan-1.11.1
           path: ${{ runner.temp }}/mobsfscan.sarif
           if-no-files-found: error
           retention-days: 30
@@ -343,7 +343,7 @@ jobs:
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.11.0
+          name: BULLX-Android-Source-1.11.1
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -397,12 +397,12 @@ jobs:
           APK=project/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='31' versionName='1.11.0'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='32' versionName='1.11.1'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.11.0-universal-debug.apk
+          cp "$APK" dist/BULLX-Android-v1.11.1-universal-debug.apk
 
       - name: Generate SHA-256 checksum
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
@@ -410,7 +410,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.11.0
+          name: BULLX-Android-v1.11.1
           path: dist/*
           if-no-files-found: error
           retention-days: 90
