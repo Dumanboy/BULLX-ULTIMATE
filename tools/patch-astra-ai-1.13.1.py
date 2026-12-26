@@ -10,12 +10,12 @@ if not MAIN.is_file() or not GRADLE.is_file():
 main = MAIN.read_text(encoding='utf-8')
 replacements = [
     (
-        'aiAvailable = dashboard?.service?.aiAvailable == true,\\n                        report = report,',
-        'aiAvailable = dashboard?.service?.aiAvailable == true,\\n                        aiModel = dashboard?.service?.model ?: "—",\\n                        report = report,',
+        'aiAvailable = dashboard?.service?.aiAvailable == true,\n                        report = report,',
+        'aiAvailable = dashboard?.service?.aiAvailable == true,\n                        aiModel = dashboard?.service?.model ?: "—",\n                        report = report,',
     ),
     (
-        '    aiAvailable: Boolean,\\n    report: ImportedReport?,',
-        '    aiAvailable: Boolean,\\n    aiModel: String,\\n    report: ImportedReport?,',
+        '    aiAvailable: Boolean,\n    report: ImportedReport?,',
+        '    aiAvailable: Boolean,\n    aiModel: String,\n    report: ImportedReport?,',
     ),
     (
         'Text("Gemma · Cloud AI · Read-only", color = TextMuted, fontSize = 10.sp)',
