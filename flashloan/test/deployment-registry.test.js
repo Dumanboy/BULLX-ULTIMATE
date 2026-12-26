@@ -10,7 +10,8 @@ test('official-address registry covers all six configured BULLX EVM networks', (
     Object.keys(registry.networks).sort((a,b) => Number(a)-Number(b)),
     ['1','10','56','137','8453','42161']
   );
-  assert.equal(validateDeploymentRegistry(registry).valid, true);
+  const validation = validateDeploymentRegistry(registry);
+  assert.equal(validation.valid, true, validation.errors.join('\\n'));
 });
 
 test('registry never claims runtime bytecode was verified or enables live execution', () => {
