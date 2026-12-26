@@ -477,13 +477,18 @@ jobs:
           from pathlib import Path
           path = Path("project/android/app/src/main/java/io/bullx/console/MainActivity.kt")
           source = path.read_text()
-          anchor = 'SectionTitle("Finance · Flash Loan Desk"'
-          if source.count(anchor) != 1:
-              raise SystemExit("Finance Desk heading must exist exactly once after the live Finance patch")
-          start = source.index(anchor)
+          lines = source.splitlines()
+          headings = [(i + 1, line.strip()) for i, line in enumerate(lines) if "SectionTitle(" in line]
+          print("BULLX_SECTION_TITLE_CANDIDATES", headings)
+          markers = ("finance", "flash", "loan", "aave", "morpho", "مالی", "وام", "فلش", "ظرفیت")
+          matches = [(line_no, line) for line_no, line in headings if any(m in line.lower() for m in markers)]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one Finance-related SectionTitle; found {matches}")
+          line_no, line = matches[0]
+          start = sum(len(x) + 1 for x in lines[:line_no - 1])
           item_end = source.find("\n        }", start)
           if item_end < 0:
-              raise SystemExit("Finance Desk heading item boundary not found")
+              raise SystemExit("Finance SectionTitle item boundary not found")
           item_end += len("\n        }")
           note = '''
                   item {
