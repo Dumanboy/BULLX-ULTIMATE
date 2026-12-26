@@ -392,6 +392,13 @@ jobs:
           python3 -m py_compile "$RUNNER_TEMP/patch-bullx-language-wallet-fix.py"
           python3 "$RUNNER_TEMP/patch-bullx-language-wallet-fix.py"
 
+      - name: Fix localization screen Compose layout import
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/fix-bullx-localization-import.py
+          python3 tools/fix-bullx-localization-import.py
+
       - name: Set up Python for MobSFScan
         uses: actions/setup-python@v5
         with:
