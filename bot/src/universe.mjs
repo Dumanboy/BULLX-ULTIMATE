@@ -18,7 +18,16 @@ export function buildScanTasks(chains, { whitelist = new Set(), blacklist = new 
   const seen = new Set();
   for (const chain of chains) {
     if (!chain || chain.id === undefined || chain.id === null || !Array.isArray(chain.tokens)) continue;
-    const tokens = chain.tokens.filter((token) => token && typeof token.symbol === "string" && token.symbol.trim());
+    const tokenSymbols = new Set();
+    const tokens = chain.tokens.filter((token) => {
+      if (!token || typeof token.symbol !== "string" || !token.symbol.trim()) return false;
+      const symbol = token.symbol.trim().toUpperCase();
+      // The current quote API addresses assets by symbol, not contract address.
+      // Keep one deterministic row per symbol instead of generating ambiguous duplicate paths.
+      if (tokenSymbols.has(symbol)) return false;
+      tokenSymbols.add(symbol);
+      return true;
+    });
     for (let i = 0; i < tokens.length; i += 1) {
       for (let j = i + 1; j < tokens.length; j += 1) {
         const a = tokens[i];

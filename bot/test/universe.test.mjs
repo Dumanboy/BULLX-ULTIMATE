@@ -14,7 +14,7 @@ test('builds every configured pair, both directions, and all published amount si
       { symbol: 'WETH', amounts: ['0.01'] },
     ] },
   ]);
-  assert.equal(tasks.length, 11);
+  assert.equal(tasks.length, 14);
   assert.ok(tasks.some((task) => task.chain === 'ethereum' && task.tokenIn === 'USDC' && task.amount === '1'));
   assert.ok(tasks.some((task) => task.chain === 'ethereum' && task.tokenIn === 'WETH' && task.tokenOut === 'USDC' && task.amount === '0.01'));
   assert.ok(tasks.some((task) => task.chain === 'base'));
@@ -41,6 +41,6 @@ test('deduplicates duplicate token pair sizes and ignores invalid token rows', (
     { symbol: 'WBNB', amounts: ['0.1'] },
     null,
   ] }]);
-  assert.equal(tasks.length, 2);
-  assert.deepEqual(tasks.map((task) => task.amount), ['1', '10']);
+  assert.equal(tasks.length, 3);
+  assert.deepEqual(tasks.map((task) => task.amount), ['1', '10', '0.1']);
 });
