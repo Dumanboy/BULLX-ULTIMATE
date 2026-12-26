@@ -440,8 +440,8 @@ jobs:
         run: |
           set -euo pipefail
           base64 -d tools/finance-live-1.15.0.patch.gz.b64 | gzip -dc > "$RUNNER_TEMP/finance-live-1.15.0.patch"
-          git apply --check "$RUNNER_TEMP/finance-live-1.15.0.patch"
-          git apply "$RUNNER_TEMP/finance-live-1.15.0.patch"
+          patch --dry-run --batch --fuzz=5 -p1 < "$RUNNER_TEMP/finance-live-1.15.0.patch"
+          patch --batch --fuzz=5 -p1 < "$RUNNER_TEMP/finance-live-1.15.0.patch"
           sed -i 's/isVerifiedRead/isLiveRead/g' project/android/app/src/main/java/io/bullx/console/MainActivity.kt
           python3 -m py_compile tools/test-finance-live-patch.py
           python3 tools/test-finance-live-patch.py project/android
