@@ -1,0 +1,1 @@
+Rebuild after completing all Compose imports used by AppLocalization.kt.
