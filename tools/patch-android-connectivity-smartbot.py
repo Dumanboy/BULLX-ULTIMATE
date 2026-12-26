@@ -364,7 +364,6 @@ assert "BULLX Device ID" in main
 assert "serverUrl, accessCode, deviceId, financeProvider" in main
 assert "SmartBotScreen(" in main
 assert 'https://bullx-ai-console.pages.dev' not in (APP / "SecurePrefs.kt").read_text()
-assert "POST_NOTIFICATIONS" in (ROOT / "app/src/main/AndroidManifest.xml").read_text()
 print("PATCH_OK: Worker endpoint migration, device binding, visible/copyable stable install ID, live read-only Finance and Smart Bot.");
 
 # Notification channel and Android 13+ permission.
@@ -379,6 +378,7 @@ s = rep(s, '    <uses-permission android:name="android.permission.ACCESS_NETWORK
         '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
         "notification permission")
 p.write_text(s)
+assert "POST_NOTIFICATIONS" in (ROOT / "app/src/main/AndroidManifest.xml").read_text()
 
 # Keep the wallet Project ID public-to-the-app only via the Gradle environment variable.
 p = ROOT / "app/build.gradle.kts"
