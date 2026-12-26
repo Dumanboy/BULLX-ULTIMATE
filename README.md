@@ -21,6 +21,7 @@ The isolated `flashloan/` module contains source-level primitives for:
 - **Uniswap V2-style flash swap** — a separate `BullxUniswapV2FlashSwapExecutor.sol`, canonical factory/pair validation, authenticated callback, per-factory fee ratio, two allowlisted swap routers, per-leg minimum outputs, fixed profit recipient, operator controls and pause.
 - **Flashbots relay primitives** — `eth_sendBundle`, `eth_callBundle`, and `mev_sendBundle` payload builders, dedicated EIP-191 auth signature, and an opt-in relay client that accepts already-signed transactions only.
 - **Integer-only quote/economics utilities** — V2 reserve math, pair-fee-aware same-token repayment, loan limits and net-profit cost deductions.
+- **NadirAliOfficial/flash-loan-arbitrage-bot compatibility adapter** — maps its six legacy DEX identifiers into BULLX's authenticated Worker quote pipeline; does not import the upstream private-key signer or unaudited execution contract.
 
 The V2 flash-swap route is distinct from a lender's atomic flash loan: it borrows from an AMM pair and has to restore the pair's invariant during the callback. Flashbots is private transaction orderflow infrastructure, **not** a lender, liquidity source, or guarantee of inclusion.
 
@@ -38,6 +39,7 @@ Six new source repositories were inspected for code structure, maintenance state
 | `flashbots/simple-arbitrage` | No top-level LICENSE found in inspected repository. Bundle/searcher architecture reference only; no source copied. |
 | `samnang/flash-loan-examples` | MIT educational examples; callback/interface reference only. |
 | `AryaSingh22/The-Flash-Loan` | Polygon V2 research reference; README describes code as unaudited; implementation not copied. |
+| `NadirAliOfficial/flash-loan-arbitrage-bot` | MIT / legacy ethers-v5 Ethereum-only bot. Its DEX route metadata is mapped into the BULLX quote-only pipeline; legacy signer/contract are excluded after security review. | 
 | `topics/crypto-collateral-loans` | GitHub discovery topic, not a lender SDK or protocol. |
 | `topics/flash-loan-btc` | GitHub discovery topic, not a BTC loan protocol. |
 
@@ -47,7 +49,7 @@ Absence of an explicit license is not permission to copy or redistribute source.
 
 **The new V2 Flash Swap executor and Flashbots client are source-level integration candidates only.** They are not deployed to any chain and they are not connected to the Cloudflare Finance API or Android transaction workflow. All new V2 factories/routers/assets and Flashbots submission settings remain disabled in the example configuration. The Android app must not describe source-level support as live borrowing, live liquidity, or live trading.
 
-The Android Finance API currently reads **Aave V3 and Morpho Blue only**. EIP-3156 and Balancer probes/callbacks exist in source but are not yet integrated with live Finance data. The V2 pair probe returns a pair reserve upper bound, not a guaranteed executable loan amount. Flashbots bundle sending requires an external operator to provide signed transactions; no private key is embedded in the Android app.
+The Android Finance API currently reads **Aave V3 and Morpho Blue only**. The Nadir Ali compatibility adapter is connected to Railway's existing BULLX Worker quote feed; it does not add a separate Ethereum-only scanner or execute transactions. EIP-3156 and Balancer probes/callbacks exist in source but are not yet integrated with live Finance data. The V2 pair probe returns a pair reserve upper bound, not a guaranteed executable loan amount. Flashbots bundle sending requires an external operator to provide signed transactions; no private key is embedded in the Android app.
 
 Before any production use, BULLX still needs:
 

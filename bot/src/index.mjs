@@ -2,12 +2,15 @@ import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { hasSupportedFlashCapacity, liveExecutionGate, makeOpportunityKey } from './risk.mjs';
+import { hasAaveFlashCapacity, hasSupportedFlashCapacity, liveExecutionGate, makeOpportunityKey } from './risk.mjs';
 import { createBullxWorkerConnector } from './market-connector.mjs';
 import { appendScanSample, readScanSamples } from './scan-journal.mjs';
 import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } from './strategy-engine.mjs';
+import { inspectNadirOpportunity, nadirIntegrationStatus } from './nadir-arbitrage-adapter.mjs';
+import { classifyManuelFlashArb, manuelFlashArbStatus } from './manuel-flash-arb.mjs';
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
 import { buildAstraTelegramBrief } from './ai-brief.mjs';
+import { buildWorkerApiHeaders } from './worker-auth.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
@@ -25,6 +28,7 @@ const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 const CONTROL_TOKEN = process.env.BOT_CONTROL_TOKEN || '';
 const BOT_ENABLED = String(process.env.BOT_ENABLED ?? 'true').toLowerCase() !== 'false';
 const BOT_AI_TELEGRAM_BRIEF = String(process.env.BOT_AI_TELEGRAM_BRIEF ?? 'true').toLowerCase() !== 'false';
+const BOT_MANUEL_FLASH_ARB_ENABLED = String(process.env.BOT_MANUEL_FLASH_ARB_ENABLED ?? 'true').toLowerCase() !== 'false';
 const DATA_DIR = path.resolve(process.env.BOT_DATA_DIR || './bot/data');
 
 function parsePairSet(value) {
@@ -34,13 +38,7 @@ const PAIR_WHITELIST = parsePairSet(process.env.BOT_PAIR_WHITELIST || '');
 const PAIR_BLACKLIST = parsePairSet(process.env.BOT_PAIR_BLACKLIST || '');
 
 function apiHeaders() {
-  const headers = { accept: 'application/json', 'content-type': 'application/json' };
-  if (INTERNAL_SERVICE_TOKEN) headers.authorization = 'Bearer ' + INTERNAL_SERVICE_TOKEN;
-  // The currently deployed Worker validates the licensed device headers; send them
-  // alongside the scoped token so the monitor remains compatible during rollout.
-  if (ACCESS_CODE) headers['x-bullx-access-code'] = ACCESS_CODE;
-  if (DEVICE_ID) headers['x-bullx-device-id'] = DEVICE_ID;
-  return headers;
+  return buildWorkerApiHeaders({ internalServiceToken: INTERNAL_SERVICE_TOKEN, accessCode: ACCESS_CODE, deviceId: DEVICE_ID });
 }
 
 async function apiRequest(pathname, { method = 'GET', body, timeoutMs = 25_000 } = {}) {
@@ -66,7 +64,7 @@ const connector = createBullxWorkerConnector(apiRequest);
 const executionGate = liveExecutionGate();
 const state = {
   service: 'BULLX Autonomous Monitor',
-  mode: 'MONITOR_ONLY',
+  mode: 'AUTONOMOUS_SCAN_ONLY',
   status: 'starting',
   startedAt: new Date().toISOString(),
   lastHeartbeat: null,
@@ -75,6 +73,7 @@ const state = {
   totalScans: 0,
   totalPositiveCandidates: 0,
   totalCapacityConfirmed: 0,
+  totalNadirCompatibleCandidates: 0,
   totalAlertsSent: 0,
   currentTask: null,
   taskCount: 0,
@@ -82,7 +81,7 @@ const state = {
   chains: [],
   providerSnapshots: {},
   recentOpportunities: [],
-  strategyCounts: { CROSS_DEX: 0, FEE_TIER: 0, UNCLASSIFIED: 0 },
+  strategyCounts: { CROSS_DEX: 0, FEE_TIER: 0, UNCLASSIFIED: 0, MANUEL_AAVE_V3_UNISWAP_V3_SUSHISWAP_V2: 0 },
   liveExecutionEnabled: executionGate.enabled,
   executionStatus: executionGate.reason,
   paused: !BOT_ENABLED,
@@ -178,7 +177,7 @@ function formatOpportunity(chain, opportunity, provider, strategy) {
   return [
     'BULLX · نامزد آربیتراژ (پایش فقط‌خواندنی)',
     chain + ' · ' + opportunity.pair,
-    'راهبرد: ' + strategy,
+    'راهبرد: ' + (strategy === 'MANUEL_AAVE_V3_UNISWAP_V3_SUSHISWAP_V2' ? 'Manuel Flash Arb · Arbitrum · Aave V3 · Uniswap V3 / SushiSwap V2' : strategy),
     'سود خالص تخمینی: ' + opportunity.netProfitUsd + ' USD (' + opportunity.netProfitPercent + '%)',
     'مقدار: ' + opportunity.inputAmount + ' ' + opportunity.inputToken,
     'خرید: ' + opportunity.buy?.dex + ' → فروش: ' + opportunity.sell?.dex,
@@ -195,15 +194,26 @@ async function handleScanResult(task, result) {
   const capacity = state.providerSnapshots[task.chain] || null;
   let confirmed = 0;
   for (const opportunity of opportunities) {
-    const strategy = classifyOpportunity(opportunity);
+    const nadirRoute = inspectNadirOpportunity(opportunity);
+    if (nadirRoute.compatible) state.totalNadirCompatibleCandidates += 1;
+    const manuelRoute = BOT_MANUEL_FLASH_ARB_ENABLED
+      ? classifyManuelFlashArb(task.chain, opportunity)
+      : null;
+    const strategy = manuelRoute
+      ? manuelRoute.strategy
+      : classifyOpportunity(opportunity, { chain: task.chain });
     state.strategyCounts[strategy] = (state.strategyCounts[strategy] || 0) + 1;
     const strategyDecision = evaluateStrategyOpportunity(opportunity, {
+      chain: task.chain,
       minNetProfitUsd: MIN_NET_USD,
       minNetProfitPercent: MIN_NET_PERCENT,
     });
     if (!strategyDecision.eligible) continue;
     state.totalPositiveCandidates += 1;
-    const capacityCheck = hasSupportedFlashCapacity(opportunity, capacity);
+    const aaveCapacity = manuelRoute ? hasAaveFlashCapacity(opportunity, capacity?.aave) : null;
+    const capacityCheck = manuelRoute
+      ? (aaveCapacity.available ? { ...aaveCapacity, provider: 'Aave V3' } : aaveCapacity)
+      : hasSupportedFlashCapacity(opportunity, capacity);
     if (!capacityCheck.available) continue;
     confirmed += 1;
     state.totalCapacityConfirmed += 1;
@@ -230,6 +240,15 @@ async function handleScanResult(task, result) {
       provider: capacityCheck.provider,
       capacity: capacityCheck.asset?.availableLiquidity,
       status: 'OPPORTUNITY_DETECTED_NOT_EXECUTED',
+      integration: manuelRoute ? 'MANUEL_FLASH_ARB' : 'NADIR_COMPATIBLE_OR_NATIVE',
+      upstreamIntegration: {
+        source: nadirRoute.source,
+        compatible: nadirRoute.compatible,
+        buyVenue: nadirRoute.buyVenue,
+        sellVenue: nadirRoute.sellVenue,
+        mode: nadirRoute.mode,
+        executionEnabled: false,
+      },
     };
     state.recentOpportunities.unshift(event);
     state.recentOpportunities = state.recentOpportunities.slice(0, 25);
@@ -321,6 +340,8 @@ function safeStatus() {
     minimumNetProfitPercent: MIN_NET_PERCENT,
     pairWhitelistCount: PAIR_WHITELIST.size,
     pairBlacklistCount: PAIR_BLACKLIST.size,
+    integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)],
+    manuelFlashArb: manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED),
   };
 }
 
@@ -344,7 +365,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
-      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, liveExecutionEnabled: false });
+      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum'] });
       return;
     }
     if (req.method === 'GET' && (url.pathname === '/status' || url.pathname === '/analytics')) {
@@ -364,6 +385,10 @@ const server = http.createServer(async (req, res) => {
         summary: summarizeQuoteHistory(records, MIN_NET_USD, MIN_NET_PERCENT),
         calibration: calibrateThresholds(records),
       });
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/integrations') {
+      sendJson(res, 200, { mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)] });
       return;
     }
     if (req.method === 'GET' && url.pathname === '/strategies') {
