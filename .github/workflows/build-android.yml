@@ -327,6 +327,37 @@ jobs:
           python3 -m py_compile "$RUNNER_TEMP/patch-bullx-premium-ui-1.11.3.py"
           python3 "$RUNNER_TEMP/patch-bullx-premium-ui-1.11.3.py"
 
+      - name: Ensure native Compose UI imports are complete
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("project/android/app/src/main/java")
+          changed = []
+          for path in root.rglob("*.kt"):
+              source = path.read_text()
+              original = source
+              if "RoundedCornerShape(" in source and "import androidx.compose.foundation.shape.RoundedCornerShape" not in source:
+                  anchor = "import androidx.compose.foundation.rememberScrollState\n"
+                  if anchor in source:
+                      source = source.replace(anchor, anchor + "import androidx.compose.foundation.shape.RoundedCornerShape\n", 1)
+                  else:
+                      package_end = source.find("\n") + 1
+                      source = source[:package_end] + "import androidx.compose.foundation.shape.RoundedCornerShape\n" + source[package_end:]
+              if ".background(" in source and "import androidx.compose.foundation.background" not in source:
+                  anchor = "import androidx.compose.foundation.BorderStroke\n"
+                  if anchor in source:
+                      source = source.replace(anchor, anchor + "import androidx.compose.foundation.background\n", 1)
+                  else:
+                      package_end = source.find("\n") + 1
+                      source = source[:package_end] + "import androidx.compose.foundation.background\n" + source[package_end:]
+              if source != original:
+                  path.write_text(source)
+                  changed.append(str(path))
+          print("COMPOSE_IMPORTS_OK", changed)
+          PY
+
       - name: Set up Python for MobSFScan
         uses: actions/setup-python@v5
         with:
