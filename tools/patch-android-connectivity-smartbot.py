@@ -302,20 +302,20 @@ s = s.replace('listOf("1" to "Ethereum", "10" to "Optimism", "137" to "Polygon",
 
 # The activation patch creates SettingsScreen; expose and copy the very same UUID
 # used in the authenticated x-bullx-device-id header.
-settings_start = s.index("@Composable\\nprivate fun SettingsScreen(")
-settings_end = s.index("@Composable\\nprivate fun MetricTile(", settings_start)
+settings_start = s.index("@Composable\nprivate fun SettingsScreen(")
+settings_end = s.index("@Composable\nprivate fun MetricTile(", settings_start)
 settings_ui = s[settings_start:settings_end]
-if settings_ui.count("    currentUrl: String,\\n") != 1:
+if settings_ui.count("    currentUrl: String,\n") != 1:
     raise SystemExit("SettingsScreen currentUrl parameter was not unique")
 settings_ui = settings_ui.replace(
-    "    currentUrl: String,\\n",
-    "    currentUrl: String,\\n    deviceId: String,\\n",
+    "    currentUrl: String,\n",
+    "    currentUrl: String,\n    deviceId: String,\n",
     1
 )
-if settings_ui.count('        SectionTitle("تنظیمات BULLX", "مدیریت اتصال‌ها، فعال‌سازی و ارتباط با پشتیبانی")\\n\\n') != 1:
+if settings_ui.count('        SectionTitle("تنظیمات BULLX", "مدیریت اتصال‌ها، فعال‌سازی و ارتباط با پشتیبانی")\n\n') != 1:
     raise SystemExit("SettingsScreen title anchor was not unique")
 settings_ui = settings_ui.replace(
-    '        SectionTitle("تنظیمات BULLX", "مدیریت اتصال‌ها، فعال‌سازی و ارتباط با پشتیبانی")\\n\\n',
+    '        SectionTitle("تنظیمات BULLX", "مدیریت اتصال‌ها، فعال‌سازی و ارتباط با پشتیبانی")\n\n',
     '''        SectionTitle("تنظیمات BULLX", "مدیریت اتصال‌ها، فعال‌سازی و ارتباط با پشتیبانی")
 
         Card(
@@ -345,8 +345,8 @@ settings_ui = settings_ui.replace(
 )
 if "val context = LocalContext.current" not in settings_ui:
     settings_ui = settings_ui.replace(
-        ") {\\n    Column(",
-        ") {\\n    val context = LocalContext.current\\n    Column(",
+        ") {\n    Column(",
+        ") {\n    val context = LocalContext.current\n    Column(",
         1
     )
     if "val context = LocalContext.current" not in settings_ui:
