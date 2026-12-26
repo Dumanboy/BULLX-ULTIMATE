@@ -239,7 +239,7 @@ async function handleScanResult(task, result) {
         const aiBrief = await buildAstraTelegramBrief(apiRequest, event);
         if (aiBrief?.answer) {
           const label = aiBrief.provider === 'VERCEL_AI_GATEWAY' ? 'GPT-6.3 Astra' : 'BULLX AI';
-          telegramText += '\\n\\n' + label + ': ' + aiBrief.answer;
+          telegramText += '\n\n' + label + ': ' + aiBrief.answer;
         }
       } catch (aiError) {
         log('astra_telegram_brief_failed', { error: String(aiError?.message || aiError).slice(0, 180) });
