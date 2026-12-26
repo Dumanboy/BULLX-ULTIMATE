@@ -76,3 +76,14 @@ npm run test:bot
 - مسیر AI از Worker فعال استفاده می‌کند؛ پس `AI_GATEWAY_API_KEY` فقط باید به‌صورت Secret در Cloudflare Worker با نام `AI_GATEWAY_API_KEY` ثبت شود. کلید را در Android، GitHub یا متن پیام تلگرام قرار ندهید.
 - برای خاموش‌کردن خلاصه‌سازی AI پیام‌های تلگرام، `BOT_AI_TELEGRAM_BRIEF=false` را در محیط سرویس قرار دهید. فراخوانی فقط پس از عبور نامزد از فیلترهای سود خالص و ظرفیت تأییدشده انجام می‌شود.
 - این خلاصه‌سازی توضیحی است؛ مانیتور همچنان `MONITOR_ONLY` می‌ماند و امضا یا ارسال معامله انجام نمی‌دهد.
+
+
+## اتصال Manuel Flash Arb (Arbitrum)
+
+- منبع: https://github.com/manuelinfosec/flash-arb-bot ؛ نسخهٔ بررسی‌شده: dd89d1ccfefb4a7ec34d993ec3ee7fa27ac865f5 ؛ مجوز MIT.
+- آداپتر BULLX فقط روی Arbitrum (Chain ID 42161)، مسیر دارای metadata صریح Uniswap V3 و SushiSwap V2، آدرس canonical هر دو Pool و fee tier پشتیبانی‌شدهٔ Uniswap V3 را طبقه‌بندی می‌کند.
+- نامزد باید از فیلتر فعلی سود خالص BULLX عبور کند و ظرفیت قابل‌تأیید Aave V3 برای همان دارایی/مقدار را داشته باشد. سایر شبکه‌ها یا Quoteهای ناقص به این راهبرد نسبت داده نمی‌شوند.
+- داده از API فعلی Quote در BULLX Worker می‌آید؛ این اتصال، موتور upstream را با کلید و signer خودش کپی یا اجرا نمی‌کند.
+- حالت QUOTE_ONLY است. هیچ قرارداد upstream مستقر نشده، هیچ کلید خصوصی در Railway یا APK وجود ندارد و مسیر امضا/ارسال تراکنش همچنان hard-disabled است.
+- endpoint عمومی GET /integrations وضعیت ماژول را گزارش می‌کند. برای خاموش‌کردن طبقه‌بندی، متغیر محیطی BOT_MANUEL_FLASH_ARB_ENABLED=false را تنظیم کنید.
+- قرارداد upstream در README خودش unaudited معرفی شده و کنترل‌های per-asset limit، router/token allowlist و pause موردنیاز BULLX را ندارد؛ بنابراین قرارداد آن برای اجرای واقعی استفاده نمی‌شود.

@@ -35,6 +35,8 @@ export function evaluateStrategyOpportunity(opportunity, options = {}) {
 
 export function strategyRegistry() {
   return [
+    { id: 'manuelFlashArb', name: 'Manuel Flash Arb - Arbitrum', status: 'ACTIVE_WHEN_ARBITRUM_AAVE_UNISWAP_V3_SUSHISWAP_V2_METADATA_AND_AAVE_CAPACITY_ARE_PRESENT', mode: 'quote-only',
+      description: 'آداپتر راهبرد پروژهٔ manuelinfosec/flash-arb-bot؛ فقط Quoteهای صریح Uniswap V3 و SushiSwap V2 روی Arbitrum را با ظرفیت خواندنی Aave V3 می‌پذیرد.' },
     { id: 'crossDex', name: 'Cross-DEX', status: 'ACTIVE_WHEN_API_RETURNS_TWO_POOL_QUOTES', mode: 'quote-only',
       description: 'مقایسه دو Quote با venue و pool metadata که API برمی‌گرداند؛ فقط برآورد سود خالص API.' },
     { id: 'feeTier', name: 'Fee-tier', status: 'CONDITIONAL_ON_FEE_TIER_METADATA', mode: 'quote-only',
