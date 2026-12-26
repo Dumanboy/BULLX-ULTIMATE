@@ -35,6 +35,7 @@ class FinanceLivePatchTests(unittest.TestCase):
     def test_finance_ui_explains_live_data_and_keeps_execution_guarded(self):
         self.assertIn('ظرفیت زنده', self.ui)
         self.assertIn('قرارداد اجرایی تأییدشده', self.ui)
+        self.assertNotIn('isVerifiedRead', self.ui)
         trading = (ROOT / "app/src/main/java/io/bullx/console/LiveTradingScreen.kt").read_text()
         self.assertIn('private const val EXECUTION_RELEASE_APPROVED = false', trading)
 
