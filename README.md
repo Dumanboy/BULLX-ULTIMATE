@@ -5,7 +5,7 @@ Public multi-chain DEX scanner, guarded EVM execution framework and Android cons
 - Console/core baseline: **v9.1.0**
 - Latest previously verified Android build: **v1.9.4** (versionCode 22, universal debug-signed APK)
 - Current integration candidate: **flashloan engine 0.2.0**
-- Android integration candidate: **v1.9.5** (activation/settings fix; awaits CI verification) (to be released only after the new GitHub Actions build and checks pass)
+- Android integration candidate: **v1.14.0** (per-user AI providers, local encrypted API keys, and Smart Bot AI alert summaries; release only after GitHub Actions checks pass)
 - Android compatibility baseline: **Android 8.0 (API 26) and newer**
 - Repository: https://github.com/Dumanboy/BULLX-ULTIMATE
 
@@ -66,6 +66,15 @@ A successful Solidity compile or unit test is not a security audit. No contract 
 - Connection URLs have a separate Save action, apart from code activation.
 - The Settings page includes the official Telegram support contact **@teltel** with a direct link to `https://t.me/teltel`.
 - Activation reports progress and success/failure status on screen.
+
+
+## Per-user AI keys and free model providers
+
+Android 1.14.0 adds a provider selector in the AI screen. Users can choose the existing BULLX Astra/Cloudflare route or connect their own API key for OpenRouter Free Models Router (`openrouter/free`), Groq (`openai/gpt-oss-20b`), and Google Gemini (`gemini-3.8-flash`).
+
+Each user supplies their own provider key. The key is encrypted locally with AES-GCM using a dedicated Android Keystore key. It is not uploaded to the BULLX Worker, Cloudflare secrets, or the Git repository; the app sends it over HTTPS only to the selected provider endpoint. The Android Smart Bot uses the selected provider to add an optional explanation to candidate alerts; if the AI request fails, the original alert is still delivered.
+
+Free plans have provider-defined quotas, changing model availability, and rate limits; they are not unlimited or guaranteed to stay free. A funded account or selection of paid models/usage may incur charges. Prompts and any selected report context are sent to the chosen provider under that provider's data terms. Users should not submit wallet private keys, seed phrases, or other secrets.
 
 ## Android build and download
 
