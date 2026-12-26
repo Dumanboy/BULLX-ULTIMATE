@@ -2,12 +2,14 @@ import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { hasSupportedFlashCapacity, liveExecutionGate, makeOpportunityKey } from './risk.mjs';
+import { hasAaveFlashCapacity, hasSupportedFlashCapacity, liveExecutionGate, makeOpportunityKey } from './risk.mjs';
+import { buildScanTasks, parsePairSet } from './universe.mjs';
 import { createBullxWorkerConnector } from './market-connector.mjs';
 import { appendScanSample, readScanSamples } from './scan-journal.mjs';
 import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } from './strategy-engine.mjs';
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
 import { buildAstraTelegramBrief } from './ai-brief.mjs';
+import { classifyManuelFlashArb, manuelFlashArbStatus } from './manuel-flash-arb.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
@@ -16,8 +18,10 @@ const INTERNAL_SERVICE_TOKEN = process.env.BULLX_INTERNAL_SERVICE_TOKEN || '';
 const PORT = Number(process.env.PORT || 8080);
 const SCAN_INTERVAL_MS = Math.max(15_500, Number(process.env.BOT_SCAN_INTERVAL_MS || 16_000));
 const CAPACITY_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_CAPACITY_REFRESH_MS || 600_000));
-const MIN_NET_USD = Math.max(0, Number(process.env.BOT_MIN_NET_PROFIT_USD || 0.5));
-const MIN_NET_PERCENT = Math.max(0, Number(process.env.BOT_MIN_NET_PROFIT_PERCENT || 0.1));
+const MIN_NET_USD = Math.max(1, Number(process.env.BOT_MIN_NET_PROFIT_USD || 1));
+const MIN_NET_PERCENT = Math.max(1, Number(process.env.BOT_MIN_NET_PROFIT_PERCENT || 1));
+const OPTIONS_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_OPTIONS_REFRESH_MS || 900_000));
+const OPTIONS_REFRESH_RETRY_MS = Math.max(30_000, Number(process.env.BOT_OPTIONS_REFRESH_RETRY_MS || 60_000));
 const ALERT_COOLDOWN_MS = Math.max(30_000, Number(process.env.BOT_ALERT_COOLDOWN_MS || 180_000));
 const MAX_ALERTS_PER_HOUR = Math.max(1, Number(process.env.BOT_MAX_ALERTS_PER_HOUR || 12));
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -25,11 +29,9 @@ const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 const CONTROL_TOKEN = process.env.BOT_CONTROL_TOKEN || '';
 const BOT_ENABLED = String(process.env.BOT_ENABLED ?? 'true').toLowerCase() !== 'false';
 const BOT_AI_TELEGRAM_BRIEF = String(process.env.BOT_AI_TELEGRAM_BRIEF ?? 'true').toLowerCase() !== 'false';
+const BOT_MANUEL_FLASH_ARB_ENABLED = String(process.env.BOT_MANUEL_FLASH_ARB_ENABLED ?? 'true').toLowerCase() !== 'false';
 const DATA_DIR = path.resolve(process.env.BOT_DATA_DIR || './bot/data');
 
-function parsePairSet(value) {
-  return new Set(String(value).split(',').map((item) => item.trim().toUpperCase()).filter(Boolean));
-}
 const PAIR_WHITELIST = parsePairSet(process.env.BOT_PAIR_WHITELIST || '');
 const PAIR_BLACKLIST = parsePairSet(process.env.BOT_PAIR_BLACKLIST || '');
 
@@ -66,7 +68,10 @@ const connector = createBullxWorkerConnector(apiRequest);
 const executionGate = liveExecutionGate();
 const state = {
   service: 'BULLX Autonomous Monitor',
-  mode: 'MONITOR_ONLY',
+  mode: 'AUTONOMOUS_SCAN_ONLY',
+  universeScope: 'ALL_CONFIGURED_WORKER_TOKENS_AND_SCAN_SIZES',
+  universeRefreshedAt: null,
+  universeRefreshCount: 0,
   status: 'starting',
   startedAt: new Date().toISOString(),
   lastHeartbeat: null,
@@ -82,7 +87,7 @@ const state = {
   chains: [],
   providerSnapshots: {},
   recentOpportunities: [],
-  strategyCounts: { CROSS_DEX: 0, FEE_TIER: 0, UNCLASSIFIED: 0 },
+  strategyCounts: { CROSS_DEX: 0, FEE_TIER: 0, UNCLASSIFIED: 0, MANUEL_AAVE_V3_UNISWAP_V3_SUSHISWAP_V2: 0 },
   liveExecutionEnabled: executionGate.enabled,
   executionStatus: executionGate.reason,
   paused: !BOT_ENABLED,
@@ -92,6 +97,8 @@ const alertCooldowns = new Map();
 let hourlyAlerts = [];
 let tasks = [];
 let taskCursor = 0;
+let optionsRefreshAt = 0;
+let optionsRefreshAttemptAt = 0;
 let loopStarted = false;
 
 function log(event, details = {}) {
@@ -99,42 +106,23 @@ function log(event, details = {}) {
 }
 
 function buildTasks(chains) {
-  const output = [];
-  for (const chain of chains) {
-    const tokens = Array.isArray(chain.tokens) ? chain.tokens : [];
-    for (let i = 0; i < tokens.length; i += 1) {
-      for (let j = i + 1; j < tokens.length; j += 1) {
-        const a = tokens[i];
-        const b = tokens[j];
-        const amountsA = Array.isArray(a.amounts) ? a.amounts : [];
-        const amountsB = Array.isArray(b.amounts) ? b.amounts : [];
-        const directions = [
-          ...amountsA.map((amount) => ({ tokenIn: a.symbol, tokenOut: b.symbol, amount })),
-          ...amountsB.map((amount) => ({ tokenIn: b.symbol, tokenOut: a.symbol, amount })),
-        ];
-        for (const direction of directions) {
-          if (direction.amount === undefined || direction.amount === null || direction.amount === '') continue;
-          const pair = (direction.tokenIn + '/' + direction.tokenOut).toUpperCase();
-          const scopedPair = (String(chain.id) + ':' + pair).toUpperCase();
-          if (PAIR_WHITELIST.size && !PAIR_WHITELIST.has(pair) && !PAIR_WHITELIST.has(scopedPair)) continue;
-          if (PAIR_BLACKLIST.has(pair) || PAIR_BLACKLIST.has(scopedPair)) continue;
-          output.push({ chain: chain.id, ...direction, pair });
-        }
-      }
-    }
-  }
-  return output;
+  return buildScanTasks(chains, { whitelist: PAIR_WHITELIST, blacklist: PAIR_BLACKLIST });
 }
 
 async function loadScanOptions() {
+  optionsRefreshAttemptAt = Date.now();
   if (!INTERNAL_SERVICE_TOKEN && (!ACCESS_CODE || !DEVICE_ID)) throw new Error('BULLX service token or a valid activation code and device ID must be configured');
   const chains = await connector.getScanOptions();
   if (!Array.isArray(chains) || chains.length === 0) throw new Error('BULLX did not return configured scan networks');
   state.chains = chains.map((chain) => ({ id: chain.id, label: chain.label }));
   tasks = buildTasks(chains);
+  taskCursor = tasks.length ? taskCursor % tasks.length : 0;
   state.taskCount = tasks.length;
+  state.universeRefreshedAt = new Date().toISOString();
+  state.universeRefreshCount += 1;
+  optionsRefreshAt = Date.now();
   if (!tasks.length) throw new Error('No token pairs remain after the configured whitelist/blacklist filters');
-  log('scan_options_loaded', { chains: state.chains.length, pairsAndSizes: tasks.length });
+  log('scan_options_loaded', { chains: state.chains.length, pairsAndSizes: tasks.length, refreshCount: state.universeRefreshCount });
 }
 
 async function refreshProviderSnapshot(chain) {
@@ -178,7 +166,7 @@ function formatOpportunity(chain, opportunity, provider, strategy) {
   return [
     'BULLX · نامزد آربیتراژ (پایش فقط‌خواندنی)',
     chain + ' · ' + opportunity.pair,
-    'راهبرد: ' + strategy,
+    'راهبرد: ' + (strategy === 'MANUEL_AAVE_V3_UNISWAP_V3_SUSHISWAP_V2' ? 'Manuel Flash Arb · Arbitrum · Aave V3 · Uniswap V3 / SushiSwap V2' : strategy),
     'سود خالص تخمینی: ' + opportunity.netProfitUsd + ' USD (' + opportunity.netProfitPercent + '%)',
     'مقدار: ' + opportunity.inputAmount + ' ' + opportunity.inputToken,
     'خرید: ' + opportunity.buy?.dex + ' → فروش: ' + opportunity.sell?.dex,
@@ -195,7 +183,12 @@ async function handleScanResult(task, result) {
   const capacity = state.providerSnapshots[task.chain] || null;
   let confirmed = 0;
   for (const opportunity of opportunities) {
-    const strategy = classifyOpportunity(opportunity);
+    const manuelRoute = BOT_MANUEL_FLASH_ARB_ENABLED
+      ? classifyManuelFlashArb(task.chain, opportunity)
+      : null;
+    const strategy = manuelRoute
+      ? manuelRoute.strategy
+      : classifyOpportunity(opportunity);
     state.strategyCounts[strategy] = (state.strategyCounts[strategy] || 0) + 1;
     const strategyDecision = evaluateStrategyOpportunity(opportunity, {
       minNetProfitUsd: MIN_NET_USD,
@@ -203,7 +196,14 @@ async function handleScanResult(task, result) {
     });
     if (!strategyDecision.eligible) continue;
     state.totalPositiveCandidates += 1;
-    const capacityCheck = hasSupportedFlashCapacity(opportunity, capacity);
+    // Manuel's route is Aave V3-specific. Other BULLX strategies continue to use
+    // the provider-aware read-only capacity selector already used by the scanner.
+    const aaveCapacity = manuelRoute
+      ? hasAaveFlashCapacity(opportunity, capacity?.aave)
+      : null;
+    const capacityCheck = manuelRoute
+      ? (aaveCapacity.available ? { ...aaveCapacity, provider: 'Aave V3' } : aaveCapacity)
+      : hasSupportedFlashCapacity(opportunity, capacity);
     if (!capacityCheck.available) continue;
     confirmed += 1;
     state.totalCapacityConfirmed += 1;
@@ -230,6 +230,7 @@ async function handleScanResult(task, result) {
       provider: capacityCheck.provider,
       capacity: capacityCheck.asset?.availableLiquidity,
       status: 'OPPORTUNITY_DETECTED_NOT_EXECUTED',
+      integration: manuelRoute ? 'MANUEL_FLASH_ARB' : null,
     };
     state.recentOpportunities.unshift(event);
     state.recentOpportunities = state.recentOpportunities.slice(0, 25);
@@ -274,14 +275,20 @@ async function runLoop() {
       await sleep(5_000);
       continue;
     }
-    if (!tasks.length) {
+    const nowForRefresh = Date.now();
+    const universeRefreshDue = !tasks.length ||
+      nowForRefresh - optionsRefreshAt >= OPTIONS_REFRESH_MS ||
+      nowForRefresh - optionsRefreshAttemptAt >= OPTIONS_REFRESH_RETRY_MS;
+    if (universeRefreshDue) {
       try { await loadScanOptions(); }
       catch (error) {
-        state.status = 'configuration_error';
         state.lastError = String(error?.message || error).slice(0, 240);
-        log('configuration_error', { error: state.lastError });
-        await sleep(30_000);
-        continue;
+        state.status = tasks.length ? 'degraded' : 'configuration_error';
+        log('scan_options_refresh_failed', { error: state.lastError, retainingPreviousUniverse: tasks.length > 0 });
+        if (!tasks.length) {
+          await sleep(30_000);
+          continue;
+        }
       }
     }
     const task = tasks[taskCursor % tasks.length];
@@ -319,8 +326,12 @@ function safeStatus() {
     capacityRefreshMs: CAPACITY_REFRESH_MS,
     minimumNetProfitUsd: MIN_NET_USD,
     minimumNetProfitPercent: MIN_NET_PERCENT,
+    optionsRefreshMs: OPTIONS_REFRESH_MS,
+    universeRefreshedAt: state.universeRefreshedAt,
+    universeRefreshCount: state.universeRefreshCount,
     pairWhitelistCount: PAIR_WHITELIST.size,
     pairBlacklistCount: PAIR_BLACKLIST.size,
+    manuelFlashArb: manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED),
   };
 }
 
@@ -367,7 +378,15 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (req.method === 'GET' && url.pathname === '/strategies') {
-      sendJson(res, 200, { mode: 'MONITOR_ONLY', strategies: strategyRegistry() });
+      sendJson(res, 200, { mode: 'AUTONOMOUS_SCAN_ONLY', strategies: strategyRegistry() });
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/integrations') {
+      sendJson(res, 200, {
+        mode: 'AUTONOMOUS_SCAN_ONLY',
+        liveExecutionEnabled: false,
+        integrations: [manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)],
+      });
       return;
     }
     if (req.method === 'POST' && (url.pathname === '/control/pause' || url.pathname === '/control/resume')) {

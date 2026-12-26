@@ -1,17 +1,25 @@
-# BULLX Cloud Monitor 1.11.0
+# BULLX Autonomous Scanner 1.12.0
 
 این سرویس Node.js از اپ اندروید جداست. پس از Deploy روی یک میزبان persistent، می‌تواند بدون باز بودن اپ به‌صورت پیوسته Quoteهای API فعلی BULLX را بخواند، ظرفیت قابل‌تأیید Aave/Morpho را بررسی کند، تاریخچه بسازد و هشدار بدهد. این سورس در این تغییر Deploy نشده و هنوز در حال اجرا نیست.
 
 ## قابلیت‌های پیاده‌سازی‌شده
 
-- دریافت شش شبکه EVM و همه جفت‌ها، جهت‌ها و اندازه‌هایی که API در GET /api/scan-options منتشر می‌کند.
+- دریافت تمام شبکه‌ها، توکن‌ها، جفت‌ها، جهت‌ها و اندازه‌هایی که API در GET /api/scan-options منتشر می‌کند؛ Universe هر ۱۵ دقیقه بازخوانی می‌شود و در خطای موقت، فهرست قبلی حفظ می‌شود.
 - فیلتر whitelist/blacklist جفت‌ها با BOT_PAIR_WHITELIST و BOT_PAIR_BLACKLIST؛ مقادیر comma-separated مانند WETH/USDC یا arbitrum:WETH/USDC.
 - اسکن Quote با حداقل فاصله ۱۵٫۵ ثانیه بین درخواست‌های اسکن، مطابق rate-limit فعلی Worker.
 - طبقه‌بندی Cross-DEX و Fee-tier فقط وقتی metadata واقعی venue/pool/fee از API برگردد.
-- فیلتر سود خالص برحسب USD و درصد؛ تأیید ظرفیت وام فقط بر اساس شاهد صریح API برای Aave V3 یا Morpho Blue Flash Loan.
+- حداقل پیش‌فرض فرصت برای هشدار: ۱ دلار سود خالص تخمینی و ۱٪؛ مقادیر قابل افزایش با Secretهای BOT_MIN_NET_PROFIT_USD و BOT_MIN_NET_PROFIT_PERCENT.
+- بررسی ظرفیت Aave V3، Morpho Blue، Curve crvUSD و GHO FlashMinter فقط با فیلدهای منبع و نوع وام دقیق؛ موجودی Vault در Balancer به‌عنوان سقف تضمین‌شده پذیرفته نمی‌شود.
 - ثبت تاریخچه Quote در JSONL با allowlist فیلدها؛ کلید API، activation code و wallet key ذخیره نمی‌شوند.
 - گزارش /analytics شامل quote replay، pass-rate، mean/median/p95، بدترین Quote منفی و threshold heuristic با holdout زمانی ۷۰/۳۰.
 - cooldown هشدار، سقف هشدار ساعتی، Telegram، توقف/ادامه کنترل‌شده و health/status endpoint.
+
+## دامنه و وضعیت خودکارسازی
+
+- موتور اسکن به‌صورت پیوسته همهٔ شبکه‌ها و دارایی‌هایی را که Worker در `/api/scan-options` منتشر می‌کند، با اندازه‌های اعلام‌شدهٔ همان API گردش می‌دهد و فهرست را هر ۱۵ دقیقه تازه می‌کند.
+- «همهٔ توکن‌ها» به معنی همهٔ دارایی‌های ثبت‌شده در رجیستری BULLX است، نه کشف تمام قراردادهای ERC-20 در تمام زنجیره‌ها.
+- حالت این نسخه `AUTONOMOUS_SCAN_ONLY` است. این مانیتور نمی‌تواند وام بگیرد، کلید را امضا کند یا تراکنش بفرستد؛ برای اجرای واقعی هنوز Executor مستقر و کدبایت تأییدشده، ABI سازگار، adapterهای تأییدشده، RPC و امضاکنندهٔ امن لازم است.
+- معاملات بی‌نهایت، بدون سقف هر معامله و بدون حد زیان روزانه در طراحی امن این ربات وجود ندارد. هر موتور اجرای واقعی باید سقف معامله، حجم روزانه، تعداد معاملات، هزینه گس، لغزش و توقف اضطراری داشته باشد.
 
 ## وضعیت راهبردها
 
@@ -68,3 +76,14 @@ npm run test:bot
 - مسیر AI از Worker فعال استفاده می‌کند؛ پس `AI_GATEWAY_API_KEY` فقط باید به‌صورت Secret در Cloudflare Worker با نام `AI_GATEWAY_API_KEY` ثبت شود. کلید را در Android، GitHub یا متن پیام تلگرام قرار ندهید.
 - برای خاموش‌کردن خلاصه‌سازی AI پیام‌های تلگرام، `BOT_AI_TELEGRAM_BRIEF=false` را در محیط سرویس قرار دهید. فراخوانی فقط پس از عبور نامزد از فیلترهای سود خالص و ظرفیت تأییدشده انجام می‌شود.
 - این خلاصه‌سازی توضیحی است؛ مانیتور همچنان `MONITOR_ONLY` می‌ماند و امضا یا ارسال معامله انجام نمی‌دهد.
+
+
+## اتصال Manuel Flash Arb (Arbitrum)
+
+- منبع: https://github.com/manuelinfosec/flash-arb-bot ؛ نسخهٔ بررسی‌شده: dd89d1ccfefb4a7ec34d993ec3ee7fa27ac865f5 ؛ مجوز MIT.
+- آداپتر BULLX فقط روی Arbitrum (Chain ID 42161)، مسیر دارای metadata صریح Uniswap V3 و SushiSwap V2، آدرس canonical هر دو Pool و fee tier پشتیبانی‌شدهٔ Uniswap V3 را طبقه‌بندی می‌کند.
+- نامزد باید از فیلتر فعلی سود خالص BULLX عبور کند و ظرفیت قابل‌تأیید Aave V3 برای همان دارایی/مقدار را داشته باشد. سایر شبکه‌ها یا Quoteهای ناقص به این راهبرد نسبت داده نمی‌شوند.
+- داده از API فعلی Quote در BULLX Worker می‌آید؛ این اتصال، موتور upstream را با کلید و signer خودش کپی یا اجرا نمی‌کند.
+- حالت QUOTE_ONLY است. هیچ قرارداد upstream مستقر نشده، هیچ کلید خصوصی در Railway یا APK وجود ندارد و مسیر امضا/ارسال تراکنش همچنان hard-disabled است.
+- endpoint عمومی GET /integrations وضعیت ماژول را گزارش می‌کند. برای خاموش‌کردن طبقه‌بندی، متغیر محیطی BOT_MANUEL_FLASH_ARB_ENABLED=false را تنظیم کنید.
+- قرارداد upstream در README خودش unaudited معرفی شده و کنترل‌های per-asset limit، router/token allowlist و pause موردنیاز BULLX را ندارد؛ بنابراین قرارداد آن برای اجرای واقعی استفاده نمی‌شود.
