@@ -364,15 +364,14 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
           path = Path("project/android/app/build.gradle.kts")
           source = path.read_text()
-          if 'versionName = "1.11.3"' not in source or "versionCode = 34" not in source:
-              raise SystemExit("Expected source metadata 1.11.3 / versionCode 34")
-          source, name_count = re.subn(r'versionName\\s*=\\s*"1\\.11\\.3"', 'versionName = "1.11.4"', source, count=1)
-          source, code_count = re.subn(r'versionCode\\s*=\\s*34', 'versionCode = 35', source, count=1)
-          if name_count != 1 or code_count != 1:
-              raise SystemExit("Unable to set release version metadata")
+          old_name = 'versionName = "1.11.3"'
+          old_code = "versionCode = 34"
+          if source.count(old_name) != 1 or source.count(old_code) != 1:
+              raise SystemExit("Expected source metadata 1.11.3 / versionCode 34 exactly once")
+          source = source.replace(old_name, 'versionName = "1.11.4"', 1)
+          source = source.replace(old_code, "versionCode = 35", 1)
           path.write_text(source)
           print("BULLX_RELEASE_VERSION_METADATA_OK")
           PY
