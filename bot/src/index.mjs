@@ -6,6 +6,7 @@ import { hasSupportedFlashCapacity, liveExecutionGate, makeOpportunityKey } from
 import { createBullxWorkerConnector } from './market-connector.mjs';
 import { appendScanSample, readScanSamples } from './scan-journal.mjs';
 import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } from './strategy-engine.mjs';
+import { inspectNadirOpportunity, nadirIntegrationStatus } from './nadir-arbitrage-adapter.mjs';
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
 import { buildAstraTelegramBrief } from './ai-brief.mjs';
 
@@ -75,6 +76,7 @@ const state = {
   totalScans: 0,
   totalPositiveCandidates: 0,
   totalCapacityConfirmed: 0,
+  totalNadirCompatibleCandidates: 0,
   totalAlertsSent: 0,
   currentTask: null,
   taskCount: 0,
@@ -195,6 +197,8 @@ async function handleScanResult(task, result) {
   const capacity = state.providerSnapshots[task.chain] || null;
   let confirmed = 0;
   for (const opportunity of opportunities) {
+    const nadirRoute = inspectNadirOpportunity(opportunity);
+    if (nadirRoute.compatible) state.totalNadirCompatibleCandidates += 1;
     const strategy = classifyOpportunity(opportunity);
     state.strategyCounts[strategy] = (state.strategyCounts[strategy] || 0) + 1;
     const strategyDecision = evaluateStrategyOpportunity(opportunity, {
@@ -230,6 +234,14 @@ async function handleScanResult(task, result) {
       provider: capacityCheck.provider,
       capacity: capacityCheck.asset?.availableLiquidity,
       status: 'OPPORTUNITY_DETECTED_NOT_EXECUTED',
+      upstreamIntegration: {
+        source: nadirRoute.source,
+        compatible: nadirRoute.compatible,
+        buyVenue: nadirRoute.buyVenue,
+        sellVenue: nadirRoute.sellVenue,
+        mode: nadirRoute.mode,
+        executionEnabled: false,
+      },
     };
     state.recentOpportunities.unshift(event);
     state.recentOpportunities = state.recentOpportunities.slice(0, 25);
@@ -321,6 +333,7 @@ function safeStatus() {
     minimumNetProfitPercent: MIN_NET_PERCENT,
     pairWhitelistCount: PAIR_WHITELIST.size,
     pairBlacklistCount: PAIR_BLACKLIST.size,
+    integrations: [nadirIntegrationStatus()],
   };
 }
 
@@ -344,7 +357,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
-      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, liveExecutionEnabled: false });
+      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage'] });
       return;
     }
     if (req.method === 'GET' && (url.pathname === '/status' || url.pathname === '/analytics')) {
@@ -364,6 +377,10 @@ const server = http.createServer(async (req, res) => {
         summary: summarizeQuoteHistory(records, MIN_NET_USD, MIN_NET_PERCENT),
         calibration: calibrateThresholds(records),
       });
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/integrations') {
+      sendJson(res, 200, { mode: 'QUOTE_ONLY', integrations: [nadirIntegrationStatus()] });
       return;
     }
     if (req.method === 'GET' && url.pathname === '/strategies') {
