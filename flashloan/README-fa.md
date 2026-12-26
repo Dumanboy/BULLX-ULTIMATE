@@ -50,6 +50,14 @@ npm run compile
 
 تست unit و compile جایگزین fork test، بررسی امنیتی انسانی یا ممیزی مستقل نیستند.
 
+## رجیستری آدرس و استقرار Executor
+
+- `config/providers.verified-addresses.json` آدرس‌های Aave V3، Balancer V2 و Uniswap V2 را از رجیستری‌های رسمی نگه می‌دارد. این یک رجیستری آدرس برای probe/quote است؛ مقدار `runtimeCodeVerified` عمداً false می‌ماند تا بررسی RPC انجام شود.
+- `npm run verify:addresses` برای هر شبکه `RPC_<CHAIN_ID>` را می‌خواند، chainId را تطبیق می‌دهد و برای هر قرارداد `eth_getCode` و hash کد اجرا را ثبت می‌کند. خروجی غیر از `RUNTIME_CODE_PRESENT` به معنی توقف است.
+- هر دو Executor اکنون در زمان deploy در حالت paused شروع می‌شوند و تا تنظیم محدودیت مستقل هر دارایی و allowlist نمی‌توانند معامله کنند. سقف‌های هر دارایی باید با واحد پایهٔ همان توکن تعریف شوند.
+- `npm run deploy:paused` فقط از محیط محلی استفاده می‌کند. `DEPLOYER_PRIVATE_KEY` را در Termux/سیستم محلی و نه در Chat، GitHub source، APK یا Railway وارد کنید. ابتدا dry-run را بخوانید؛ فقط پس از تطبیق شبکه، آدرس دریافت سود و هزینه گس، `BULLX_CONFIRM_DEPLOY=YES` را در همان shell محلی تنظیم کنید. قرارداد صرفاً paused deploy می‌شود و lender/asset/adapter/operator را allowlist نمی‌کند.
+- اسکریپت deploy از یک شبکه در هر اجرا پشتیبانی می‌کند. هیچ آدرسی برای Executor در رجیستری ثبت نشده تا زمانی که تراکنش واقعی و runtime bytecode از RPC تأیید شود.
+
 ## چک‌لیست پیش از اجرای واقعی
 
 1. آدرس‌ها و fee هر شبکه را فقط از منابع رسمی دریافت و runtime bytecode را تأیید کنید.

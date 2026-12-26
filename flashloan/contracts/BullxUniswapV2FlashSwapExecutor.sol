@@ -47,6 +47,14 @@ contract BullxUniswapV2FlashSwapExecutor {
     mapping(address => bool) public allowedRouters;
     mapping(address => bool) public allowedAssets;
     mapping(address => FactoryConfig) public factories;
+    mapping(address => uint256) public maxAmountPerAsset;
+    mapping(address => uint256) public dailyAmountLimitPerAsset;
+    mapping(address => uint256) public dailyAmountUsedPerAsset;
+    mapping(address => uint32) public maxTradesPerDayPerAsset;
+    mapping(address => uint32) public dailyTradesUsedPerAsset;
+    mapping(address => uint32) private assetQuotaDay;
+    mapping(address => uint32) public cooldownSecondsPerAsset;
+    mapping(address => uint256) public lastTradeAtPerAsset;
 
     address private pendingPair;
     address private pendingFactory;
@@ -79,6 +87,7 @@ contract BullxUniswapV2FlashSwapExecutor {
     event OperatorUpdated(address indexed operator, bool allowed);
     event RouterUpdated(address indexed router, bool allowed);
     event AssetUpdated(address indexed asset, bool allowed);
+    event AssetLimitsUpdated(address indexed asset, uint256 maxAmount, uint256 dailyAmountLimit, uint32 maxTradesPerDay, uint32 cooldownSeconds);
     event FactoryUpdated(address indexed factory, bool enabled, uint32 feeNumerator, uint32 feeDenominator);
     event PauseUpdated(bool paused);
     event V2FlashSwapExecuted(
@@ -107,7 +116,9 @@ contract BullxUniswapV2FlashSwapExecutor {
         if (profitRecipient_ == address(0)) revert InvalidConfiguration();
         owner = msg.sender;
         profitRecipient = profitRecipient_;
+        paused = true;
         emit OwnershipTransferred(address(0), msg.sender);
+        emit PauseUpdated(true);
     }
 
     function transferOwnership(address nextOwner) external onlyOwner whenIdle {
@@ -144,7 +155,68 @@ contract BullxUniswapV2FlashSwapExecutor {
     function setAsset(address asset, bool allowed) external onlyOwner whenIdle {
         if (asset == address(0) || (allowed && asset.code.length == 0)) revert InvalidConfiguration();
         allowedAssets[asset] = allowed;
+        if (!allowed) {
+            maxAmountPerAsset[asset] = 0;
+            dailyAmountLimitPerAsset[asset] = 0;
+            maxTradesPerDayPerAsset[asset] = 0;
+            dailyAmountUsedPerAsset[asset] = 0;
+            dailyTradesUsedPerAsset[asset] = 0;
+            cooldownSecondsPerAsset[asset] = 0;
+            lastTradeAtPerAsset[asset] = 0;
+        }
         emit AssetUpdated(asset, allowed);
+    }
+
+    /// @notice Configure per-token base-unit limits. No token can be traded until these are set.
+    function setAssetLimits(
+        address asset,
+        uint256 maxAmount,
+        uint256 dailyAmountLimit,
+        uint32 maxTradesPerDay,
+        uint32 cooldownSeconds
+    ) external onlyOwner whenIdle {
+        if (
+            asset == address(0) ||
+            !allowedAssets[asset] ||
+            asset.code.length == 0 ||
+            maxAmount == 0 ||
+            dailyAmountLimit < maxAmount ||
+            maxTradesPerDay == 0
+        ) revert InvalidConfiguration();
+        maxAmountPerAsset[asset] = maxAmount;
+        dailyAmountLimitPerAsset[asset] = dailyAmountLimit;
+        maxTradesPerDayPerAsset[asset] = maxTradesPerDay;
+        cooldownSecondsPerAsset[asset] = cooldownSeconds;
+        emit AssetLimitsUpdated(asset, maxAmount, dailyAmountLimit, maxTradesPerDay, cooldownSeconds);
+    }
+
+    function _consumeQuota(address asset, uint256 amount) private {
+        uint32 today = uint32(block.timestamp / 1 days);
+        if (today != assetQuotaDay[asset]) {
+            assetQuotaDay[asset] = today;
+            dailyAmountUsedPerAsset[asset] = 0;
+            dailyTradesUsedPerAsset[asset] = 0;
+        }
+        uint256 maxAmount = maxAmountPerAsset[asset];
+        uint256 dailyLimit = dailyAmountLimitPerAsset[asset];
+        uint256 used = dailyAmountUsedPerAsset[asset];
+        uint32 maxTrades = maxTradesPerDayPerAsset[asset];
+        if (
+            maxAmount == 0 ||
+            dailyLimit == 0 ||
+            maxTrades == 0 ||
+            amount == 0 ||
+            amount > maxAmount ||
+            used > dailyLimit ||
+            amount > dailyLimit - used
+        ) revert InvalidPlan();
+        if (dailyTradesUsedPerAsset[asset] >= maxTrades) revert InvalidPlan();
+        uint32 cooldown = cooldownSecondsPerAsset[asset];
+        uint256 lastTrade = lastTradeAtPerAsset[asset];
+        if (lastTrade != 0 && block.timestamp < lastTrade + cooldown) revert InvalidPlan();
+        dailyAmountUsedPerAsset[asset] = used + amount;
+        dailyTradesUsedPerAsset[asset] += 1;
+        lastTradeAtPerAsset[asset] = block.timestamp;
     }
 
     /// @dev The ratio must match the configured factory's actual swap fee (e.g. 997/1000 or 9975/10000).
@@ -198,6 +270,7 @@ contract BullxUniswapV2FlashSwapExecutor {
 
         uint256 requiredRepayment = _ceilDiv(amount * config.feeDenominator, config.feeNumerator);
         if (minFinalOut < requiredRepayment + minProfit) revert InvalidPlan();
+        _consumeQuota(borrowedAsset, amount);
 
         pendingPair = pair;
         pendingFactory = factory;

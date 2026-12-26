@@ -106,8 +106,10 @@ contract BullxMultiProviderFlashExecutor is
     address public pendingOwner;
     address public immutable profitRecipient;
 
-    uint256 public immutable maxLoanPerTx;
-    uint256 public immutable dailyLoanLimit;
+    mapping(address => uint256) public maxLoanPerAsset;
+    mapping(address => uint256) public dailyLoanLimitPerAsset;
+    mapping(address => uint256) public dailyVolumeUsedPerAsset;
+    mapping(address => uint32) private assetQuotaDay;
     uint16 public immutable maxFlashFeeBps;
     uint32 public immutable maxTradesPerDay;
     uint32 public immutable cooldownSeconds;
@@ -158,6 +160,7 @@ contract BullxMultiProviderFlashExecutor is
     event OperatorUpdated(address indexed operator, bool allowed);
     event ProviderUpdated(address indexed provider, ProviderKind kind);
     event AssetUpdated(address indexed asset, bool allowed);
+    event AssetLimitsUpdated(address indexed asset, uint256 maxLoanPerTx, uint256 dailyLoanLimit);
     event AdapterUpdated(address indexed adapter, bool allowed);
     event PauseUpdated(bool paused);
     event FlashTradeExecuted(
@@ -191,8 +194,6 @@ contract BullxMultiProviderFlashExecutor is
 
     constructor(
         address profitRecipient_,
-        uint256 maxLoanPerTx_,
-        uint256 dailyLoanLimit_,
         uint16 maxFlashFeeBps_,
         uint32 maxTradesPerDay_,
         uint32 cooldownSeconds_,
@@ -200,8 +201,6 @@ contract BullxMultiProviderFlashExecutor is
     ) {
         if (
             profitRecipient_ == address(0) ||
-            maxLoanPerTx_ == 0 ||
-            dailyLoanLimit_ < maxLoanPerTx_ ||
             maxFlashFeeBps_ == 0 ||
             maxFlashFeeBps_ > 1_000 ||
             maxTradesPerDay_ == 0 ||
@@ -211,13 +210,13 @@ contract BullxMultiProviderFlashExecutor is
 
         owner = msg.sender;
         profitRecipient = profitRecipient_;
-        maxLoanPerTx = maxLoanPerTx_;
-        dailyLoanLimit = dailyLoanLimit_;
         maxFlashFeeBps = maxFlashFeeBps_;
         maxTradesPerDay = maxTradesPerDay_;
         cooldownSeconds = cooldownSeconds_;
         maxDeadlineSeconds = maxDeadlineSeconds_;
+        paused = true;
         emit OwnershipTransferred(address(0), msg.sender);
+        emit PauseUpdated(true);
     }
 
     function transferOwnership(address newOwner) external onlyOwner whenIdle {
@@ -255,7 +254,26 @@ contract BullxMultiProviderFlashExecutor is
     function setAsset(address asset, bool allowed) external onlyOwner whenIdle {
         if (asset == address(0) || (allowed && asset.code.length == 0)) revert InvalidConfiguration();
         allowedAssets[asset] = allowed;
+        if (!allowed) {
+            maxLoanPerAsset[asset] = 0;
+            dailyLoanLimitPerAsset[asset] = 0;
+            dailyVolumeUsedPerAsset[asset] = 0;
+        }
         emit AssetUpdated(asset, allowed);
+    }
+
+    /// @notice Configure caps in this token's base units. No asset can execute until its limits are set.
+    function setAssetLimits(address asset, uint256 maxLoanPerTx_, uint256 dailyLoanLimit_) external onlyOwner whenIdle {
+        if (
+            asset == address(0) ||
+            !allowedAssets[asset] ||
+            asset.code.length == 0 ||
+            maxLoanPerTx_ == 0 ||
+            dailyLoanLimit_ < maxLoanPerTx_
+        ) revert InvalidConfiguration();
+        maxLoanPerAsset[asset] = maxLoanPerTx_;
+        dailyLoanLimitPerAsset[asset] = dailyLoanLimit_;
+        emit AssetLimitsUpdated(asset, maxLoanPerTx_, dailyLoanLimit_);
     }
 
     function setAdapter(address adapter, bool allowed) external onlyOwner whenIdle {
@@ -274,7 +292,7 @@ contract BullxMultiProviderFlashExecutor is
         returns (uint256 profit)
     {
         _validatePlan(plan);
-        _consumeQuota(plan.amount);
+        _consumeQuota(plan.asset, plan.amount);
 
         uint256 initialBalance = IBullxERC20(plan.asset).balanceOf(address(this));
         bytes memory payload = abi.encode(plan);
@@ -491,7 +509,8 @@ contract BullxMultiProviderFlashExecutor is
         }
         if (
             plan.amount == 0 ||
-            plan.amount > maxLoanPerTx ||
+            maxLoanPerAsset[plan.asset] == 0 ||
+            plan.amount > maxLoanPerAsset[plan.asset] ||
             plan.minProfit == 0 ||
             plan.deadline <= block.timestamp ||
             plan.deadline > block.timestamp + maxDeadlineSeconds ||
@@ -520,22 +539,31 @@ contract BullxMultiProviderFlashExecutor is
         }
     }
 
-    function _consumeQuota(uint256 amount) private {
+    function _consumeQuota(address asset, uint256 amount) private {
         uint32 today = uint32(block.timestamp / 1 days);
         if (today != quotaDay) {
             quotaDay = today;
-            dailyVolumeUsed = 0;
             dailyTradesUsed = 0;
         }
+        if (today != assetQuotaDay[asset]) {
+            assetQuotaDay[asset] = today;
+            dailyVolumeUsedPerAsset[asset] = 0;
+        }
 
-        if (amount > dailyLoanLimit - dailyVolumeUsed) revert DailyLimitExceeded();
+        uint256 assetDailyLimit = dailyLoanLimitPerAsset[asset];
+        uint256 assetDailyUsed = dailyVolumeUsedPerAsset[asset];
+        if (
+            assetDailyLimit == 0 ||
+            assetDailyUsed > assetDailyLimit ||
+            amount > assetDailyLimit - assetDailyUsed
+        ) revert DailyLimitExceeded();
         if (dailyTradesUsed >= maxTradesPerDay) revert DailyTradeLimitExceeded();
         if (
             lastExecutionAt != 0 &&
             block.timestamp < lastExecutionAt + cooldownSeconds
         ) revert CooldownActive();
 
-        dailyVolumeUsed += amount;
+        dailyVolumeUsedPerAsset[asset] = assetDailyUsed + amount;
         dailyTradesUsed += 1;
         lastExecutionAt = block.timestamp;
     }
