@@ -451,6 +451,27 @@ jobs:
           python3 -m py_compile tools/fix-bullx-localization-import.py
           python3 tools/fix-bullx-localization-import.py
       
+      - name: Diagnose Finance 1.15 patch against composed Android source
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d tools/finance-live-1.15.0.patch.gz.b64 | gzip -dc > "$RUNNER_TEMP/finance-live-1.15.0.patch"
+          set +e
+          git apply --reject "$RUNNER_TEMP/finance-live-1.15.0.patch"
+          APPLY_STATUS=$?
+          set -e
+          echo "FINANCE_PATCH_APPLY_STATUS=$APPLY_STATUS"
+          REJECT="project/android/app/src/main/java/io/bullx/console/MainActivity.kt.rej"
+          if [ -f "$REJECT" ]; then
+            echo "FINANCE_PATCH_REJECT_BEGIN"
+            cat "$REJECT"
+            echo "FINANCE_PATCH_REJECT_END"
+          fi
+          echo "MAIN_ACTIVITY_FINANCE_CONTEXT_BEGIN"
+          grep -n -i -E 'finance|flash|loan|aave|morpho|وام|فلش|مالی' project/android/app/src/main/java/io/bullx/console/MainActivity.kt | head -160 || true
+          echo "MAIN_ACTIVITY_FINANCE_CONTEXT_END"
+          exit 1
+
       - name: Set BULLX release version metadata to 1.15.1
         shell: bash
         run: |
