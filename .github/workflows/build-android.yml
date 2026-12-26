@@ -435,16 +435,23 @@ jobs:
           python3 -m py_compile tools/fix-bullx-localization-import.py
           python3 tools/fix-bullx-localization-import.py
       
-      - name: Apply live Finance capacity sources and Android metadata (1.15.0)
+      - name: Inspect exact Finance screen source before applying 1.15.0 edits
         shell: bash
         run: |
           set -euo pipefail
           base64 -d tools/finance-live-1.15.0.patch.gz.b64 | gzip -dc > "$RUNNER_TEMP/finance-live-1.15.0.patch"
-          patch --dry-run --batch --fuzz=5 -p1 < "$RUNNER_TEMP/finance-live-1.15.0.patch"
-          patch --batch --fuzz=5 -p1 < "$RUNNER_TEMP/finance-live-1.15.0.patch"
-          sed -i 's/isVerifiedRead/isLiveRead/g' project/android/app/src/main/java/io/bullx/console/MainActivity.kt
-          python3 -m py_compile tools/test-finance-live-patch.py
-          python3 tools/test-finance-live-patch.py project/android
+          set +e
+          git apply --reject "$RUNNER_TEMP/finance-live-1.15.0.patch"
+          APPLY_STATUS=$?
+          set -e
+          echo "FINANCE_PATCH_STATUS=$APPLY_STATUS"
+          echo "MAIN_ACTIVITY_LINES_1200_1280_BEGIN"
+          nl -ba project/android/app/src/main/java/io/bullx/console/MainActivity.kt | sed -n '1200,1280p'
+          echo "MAIN_ACTIVITY_LINES_1200_1280_END"
+          echo "REJECT_CONTENT_BEGIN"
+          cat project/android/app/src/main/java/io/bullx/console/MainActivity.kt.rej || true
+          echo "REJECT_CONTENT_END"
+          exit 1
 
       - name: Set BULLX release version metadata to 1.15.1
         shell: bash
