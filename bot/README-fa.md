@@ -40,7 +40,7 @@ Worker مالی موجود فقط Aave V3 و Morpho Blue را به‌صورت re
 
 ## متغیرهای محیطی
 
-BULLX_API_BASE_URL, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, BOT_ENABLED, BOT_SCAN_INTERVAL_MS, BOT_CAPACITY_REFRESH_MS, BOT_MIN_NET_PROFIT_USD, BOT_MIN_NET_PROFIT_PERCENT, BOT_ALERT_COOLDOWN_MS, BOT_MAX_ALERTS_PER_HOUR, BOT_CONTROL_TOKEN, BOT_DATA_DIR, BOT_PAIR_WHITELIST, BOT_PAIR_BLACKLIST, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+BULLX_API_BASE_URL, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, BOT_AI_TELEGRAM_BRIEF, BOT_ENABLED, BOT_SCAN_INTERVAL_MS, BOT_CAPACITY_REFRESH_MS, BOT_MIN_NET_PROFIT_USD, BOT_MIN_NET_PROFIT_PERCENT, BOT_ALERT_COOLDOWN_MS, BOT_MAX_ALERTS_PER_HOUR, BOT_CONTROL_TOKEN, BOT_DATA_DIR, BOT_PAIR_WHITELIST, BOT_PAIR_BLACKLIST, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
 
 کد فعال‌سازی/شناسه دستگاه و کلید Telegram را فقط به‌صورت Secret در محیط سرویس قرار دهید. کلید خصوصی کیف پول اصلاً برای این سرویس لازم نیست؛ این پروژه متغیر PRIVATE_KEY یا مسیر امضا ندارد.
 
@@ -60,3 +60,11 @@ npm ci
 npm run test:bot
 
 هر Quote یک تخمین است. رقابت، گس و هزینه L1، اسلیپیج واقعی، MEV، تغییر state، latency و revert می‌توانند نتیجه را تغییر دهند. این ماژول ممیزی امنیتی یا توصیه مالی نیست.
+
+
+## گزارش تلگرام با Astra
+
+- برای هر نامزد واجدشرایط، مانیتور می‌تواند از مسیر احراز هویت‌شدهٔ `/api/ai` یک خلاصهٔ فارسی کوتاه بگیرد و به همان پیام تلگرام اضافه کند.
+- مسیر AI از Worker فعال استفاده می‌کند؛ پس `AI_GATEWAY_API_KEY` فقط باید به‌صورت Secret در Cloudflare Worker با نام `AI_GATEWAY_API_KEY` ثبت شود. کلید را در Android، GitHub یا متن پیام تلگرام قرار ندهید.
+- برای خاموش‌کردن خلاصه‌سازی AI پیام‌های تلگرام، `BOT_AI_TELEGRAM_BRIEF=false` را در محیط سرویس قرار دهید. فراخوانی فقط پس از عبور نامزد از فیلترهای سود خالص و ظرفیت تأییدشده انجام می‌شود.
+- این خلاصه‌سازی توضیحی است؛ مانیتور همچنان `MONITOR_ONLY` می‌ماند و امضا یا ارسال معامله انجام نمی‌دهد.
