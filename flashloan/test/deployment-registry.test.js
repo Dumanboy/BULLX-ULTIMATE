@@ -14,17 +14,32 @@ test('official-address registry covers all six configured BULLX EVM networks', (
   assert.equal(validation.valid, true, validation.errors.join('\\n'));
 });
 
-test('registry never claims runtime bytecode was verified or enables live execution', () => {
+test('registry records verified bytecode on all external providers but never enables executor execution', () => {
   const registry = loadDeploymentRegistry();
   assert.equal(registry.liveExecutionEnabled, false);
   assert.equal(registry.executor.multiProviderDeployed, false);
   assert.equal(registry.executor.v2FlashSwapDeployed, false);
-  assert.equal(registry.verificationPolicy.runtimeCodeCheck, 'NOT_RUN_FROM_THIS_TOOL_SESSION: public RPC endpoints returned HTTP 403');
+  assert.match(registry.verificationPolicy.runtimeCodeCheck, /PASSED_IN_GITHUB_ACTIONS_RUN_/);
   for (const network of Object.values(registry.networks)) {
+    assert.equal(network.runtimeCodeVerification.status, 'RUNTIME_CODE_PRESENT');
+    assert.equal(network.runtimeCodeVerification.contracts['Aave V3 Pool'].hasRuntimeCode, true);
+    assert.equal(network.runtimeCodeVerification.contracts['Aave AddressesProvider'].hasRuntimeCode, true);
+    assert.equal(network.runtimeCodeVerification.contracts['Balancer V2 Vault'].hasRuntimeCode, true);
+    assert.equal(network.runtimeCodeVerification.contracts['Uniswap V2 Factory'].hasRuntimeCode, true);
+    assert.equal(network.runtimeCodeVerification.contracts['Uniswap V2 Router02'].hasRuntimeCode, true);
     assert.equal(network.uniswapV2.liveFlashSwapEnabled, false);
-    assert.equal(network.aaveV3.readOnlyProbeEnabled, true);
-    assert.equal(network.balancerV2.readOnlyProbeEnabled, true);
   }
+});
+
+test('read-only provider adapter loads verified addresses for the six configured networks', () => {
+  const { getReadOnlyProviderConfig } = require('../src/deployment-registry');
+  const config = getReadOnlyProviderConfig(1);
+  assert.equal(config.aaveV3.pool, '0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2');
+  assert.equal(config.aaveV3.enabled, false);
+  assert.equal(config.aaveV3.readOnlyProbeEnabled, true);
+  assert.equal(config.balancerV2.enabled, false);
+  assert.equal(config.uniswapV2.liveFlashSwapEnabled, false);
+  assert.throws(() => getReadOnlyProviderConfig(99999), /No runtime-code-verified/);
 });
 
 test('per-asset base-unit caps are described for each deployed executor', () => {

@@ -35,7 +35,7 @@
 
 ## تنظیم پیش‌فرض
 
-providers.example.json در حالت observe باقی می‌ماند. همهٔ lenderها، factoryها و routerها خاموش و آدرس‌ها خالی هستند. قبل از استفاده باید آدرس رسمی هر شبکه، chain ID، bytecode، fee و دارایی‌های استاندارد به شکل مستقل تأیید شوند.
+providers.example.json در حالت observe باقی می‌ماند. آدرس‌های رسمی Aave V3، Balancer V2 و Uniswap V2 با بررسی runtime code در شش شبکه تکمیل شده‌اند؛ read-only probe/quote قابل استفاده است، اما همهٔ فلگ‌های اجرایی lender/factory/router خاموش و assets/adapters/operators خالی‌اند. قبل از استفاده باید آدرس رسمی هر شبکه، chain ID، bytecode، fee و دارایی‌های استاندارد به شکل مستقل تأیید شوند.
 
 ## تست و کامپایل
 
