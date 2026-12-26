@@ -1,4 +1,5 @@
 import { evaluateNetOpportunity } from './risk.mjs';
+import { inspectNadirOpportunity } from './nadir-arbitrage-adapter.mjs';
 
 function clean(value) {
   return String(value ?? '').trim().toLowerCase();
@@ -12,6 +13,9 @@ function feeTier(value) {
 
 export function classifyOpportunity(opportunity) {
   if (!opportunity || typeof opportunity !== 'object') return 'UNCLASSIFIED';
+  const upstream = inspectNadirOpportunity(opportunity);
+  if (upstream.compatible && upstream.strategy) return upstream.strategy;
+
   const buy = opportunity.buy || {};
   const sell = opportunity.sell || {};
   const buyDex = clean(buy.dex || buy.protocol || buy.venue);
@@ -28,9 +32,16 @@ export function classifyOpportunity(opportunity) {
 export function evaluateStrategyOpportunity(opportunity, options = {}) {
   const strategy = classifyOpportunity(opportunity);
   const economics = evaluateNetOpportunity(opportunity, options.minNetProfitUsd ?? 0.5, options.minNetProfitPercent ?? 0.1);
-  if (strategy === 'UNCLASSIFIED') return { eligible: false, strategy, reason: 'STRATEGY_METADATA_INCOMPLETE', economics };
-  if (!economics.eligible) return { eligible: false, strategy, reason: economics.reason, economics };
-  return { eligible: true, strategy, reason: 'ESTIMATED_NET_QUOTE_ONLY', economics };
+  const upstream = inspectNadirOpportunity(opportunity);
+  if (strategy === 'UNCLASSIFIED') return { eligible: false, strategy, reason: 'STRATEGY_METADATA_INCOMPLETE', economics, upstream };
+  if (!economics.eligible) return { eligible: false, strategy, reason: economics.reason, economics, upstream };
+  return {
+    eligible: true,
+    strategy,
+    reason: 'ESTIMATED_NET_QUOTE_ONLY',
+    economics,
+    upstream: upstream.compatible ? upstream : null,
+  };
 }
 
 export function strategyRegistry() {
@@ -39,6 +50,8 @@ export function strategyRegistry() {
       description: 'مقایسه دو Quote با venue و pool metadata که API برمی‌گرداند؛ فقط برآورد سود خالص API.' },
     { id: 'feeTier', name: 'Fee-tier', status: 'CONDITIONAL_ON_FEE_TIER_METADATA', mode: 'quote-only',
       description: 'فقط وقتی API برای دو مسیر، DEX یکسان و fee tier متفاوت را صریح برگرداند.' },
+    { id: 'nadirAliCompat', name: 'Nadir Ali flash-loan route adapter', status: 'CONNECTED_TO_BULLX_QUOTE_PIPELINE', mode: 'quote-only',
+      description: 'نگاشت شش شناسه DEX مخزن NadirAliOfficial به Quoteهای احرازشده BULLX؛ هیچ امضای تراکنشی وارد نشده است.' },
     { id: 'triangular', name: 'Triangular', status: 'NOT_ENABLED_MISSING_THREE_LEG_QUOTES', mode: 'disabled',
       description: 'تا دریافت سه قیمت متوالی A→B→C→A با مقدارهای دقیق و هزینه هر مرحله فعال نمی‌شود.' },
     { id: 'newPool', name: 'New-pool radar', status: 'NOT_ENABLED_MISSING_CHAIN_EVENT_INDEXER', mode: 'disabled',
