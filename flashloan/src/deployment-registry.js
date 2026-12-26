@@ -54,4 +54,3 @@ function getReadOnlyProviderConfig(chainId, registry = loadDeploymentRegistry())
   });
 }
 module.exports = { REGISTRY_PATH, loadDeploymentRegistry, validateDeploymentRegistry, getReadOnlyProviderConfig };
-module.exports = { REGISTRY_PATH, loadDeploymentRegistry, validateDeploymentRegistry };

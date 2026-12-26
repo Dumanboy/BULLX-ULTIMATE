@@ -42,6 +42,24 @@ test('read-only provider adapter loads verified addresses for the six configured
   assert.throws(() => getReadOnlyProviderConfig(99999), /No runtime-code-verified/);
 });
 
+test('example provider configuration is fully addressed but all execution switches remain off', () => {
+  const config = JSON.parse(require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../config/providers.example.json'), 'utf8'));
+  assert.equal(config.mode, 'observe');
+  assert.equal(config.liveExecutionEnabled, false);
+  assert.equal(config.strategies.v2FlashSwap.enabled, false);
+  assert.equal(config.strategies.flashbots.submissionEnabled, false);
+  for (const [chainId, chain] of Object.entries(config.chains)) {
+    assert.ok(chain.providers.aaveV3.pool, chainId + ': missing Aave pool');
+    assert.ok(chain.providers.balancerV2.vault, chainId + ': missing Balancer vault');
+    assert.ok(chain.providers.uniswapV2.factory, chainId + ': missing V2 factory');
+    assert.ok(chain.providers.uniswapV2.router02, chainId + ': missing V2 Router02');
+    assert.equal(chain.providers.aaveV3.enabled, false);
+    assert.equal(chain.providers.balancerV2.enabled, false);
+    assert.equal(chain.providers.uniswapV2.enabled, false);
+    assert.equal(chain.providers.uniswapV2.liveFlashSwapEnabled, false);
+  }
+});
+
 test('per-asset base-unit caps are described for each deployed executor', () => {
   const multi = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../contracts/BullxMultiProviderFlashExecutor.sol'), 'utf8');
   const v2 = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../contracts/BullxUniswapV2FlashSwapExecutor.sol'), 'utf8');
