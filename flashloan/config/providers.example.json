@@ -4,8 +4,82 @@
   "strategies": {
     "v2FlashSwap": {
       "enabled": false,
-      "factories": [],
-      "routers": [],
+      "factories": [
+        {
+          "chainId": 1,
+          "address": "0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "enabled": false
+        },
+        {
+          "chainId": 10,
+          "address": "0x0c3c1c532F1e39EdF36BE9Fe0bE1410313E074Bf",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "enabled": false
+        },
+        {
+          "chainId": 56,
+          "address": "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "enabled": false
+        },
+        {
+          "chainId": 137,
+          "address": "0x9e5A52f57b3038F1B8EeE45F28b3C1967e22799C",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "enabled": false
+        },
+        {
+          "chainId": 8453,
+          "address": "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "enabled": false
+        },
+        {
+          "chainId": 42161,
+          "address": "0xf1D7CC64Fb4452F05c498126312eBE29f30Fbcf9",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "enabled": false
+        }
+      ],
+      "routers": [
+        {
+          "chainId": 1,
+          "address": "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
+          "enabled": false
+        },
+        {
+          "chainId": 10,
+          "address": "0x4A7b5Da61326A6379179b40d00F57E5bbDC962c2",
+          "enabled": false
+        },
+        {
+          "chainId": 56,
+          "address": "0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24",
+          "enabled": false
+        },
+        {
+          "chainId": 137,
+          "address": "0xedf6066a2b290C185783862C7F4776A2C8077AD1",
+          "enabled": false
+        },
+        {
+          "chainId": 8453,
+          "address": "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+          "enabled": false
+        },
+        {
+          "chainId": 42161,
+          "address": "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+          "enabled": false
+        }
+      ],
       "assets": [],
       "feeRatiosRequireIndependentVerification": true
     },
@@ -22,63 +96,239 @@
     "1": {
       "label": "Ethereum",
       "providers": {
-        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
-        "morphoBlue": { "enabled": false, "singleton": "" },
-        "balancerV2": { "enabled": false, "vault": "" },
-        "eip3156": []
-      }
-    },
-    "56": {
-      "label": "BNB Smart Chain",
-      "providers": {
-        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
-        "morphoBlue": { "enabled": false, "singleton": "" },
-        "balancerV2": { "enabled": false, "vault": "" },
-        "eip3156": []
-      }
-    },
-    "137": {
-      "label": "Polygon",
-      "providers": {
-        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
-        "morphoBlue": { "enabled": false, "singleton": "" },
-        "balancerV2": { "enabled": false, "vault": "" },
-        "eip3156": []
-      }
-    },
-    "42161": {
-      "label": "Arbitrum One",
-      "providers": {
-        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
-        "morphoBlue": { "enabled": false, "singleton": "" },
-        "balancerV2": { "enabled": false, "vault": "" },
-        "eip3156": []
+        "aaveV3": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "pool": "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2",
+          "addressesProvider": "0x2f39d218133AFaB8F2B819B1066c7E434Ad94E9e",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 26716628,
+          "reserveDataSource": "Aave V3 official address book + runtime eth_getCode check"
+        },
+        "morphoBlue": {
+          "enabled": false,
+          "singleton": ""
+        },
+        "balancerV2": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 26716628,
+          "feeModel": "READ_FEE_FROM_RECEIVE_FLASH_LOAN_CALLBACK"
+        },
+        "eip3156": [],
+        "uniswapV2": {
+          "enabled": false,
+          "quoteProbeEnabled": true,
+          "liveFlashSwapEnabled": false,
+          "factory": "0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f",
+          "router02": "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 26716628
+        }
       }
     },
     "10": {
       "label": "Optimism",
       "providers": {
-        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
-        "morphoBlue": { "enabled": false, "singleton": "" },
-        "balancerV2": { "enabled": false, "vault": "" },
-        "eip3156": []
+        "aaveV3": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "pool": "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+          "addressesProvider": "0xa97684ead0e402dC232d5A977953DF7ECBaB3CDb",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 161357383,
+          "reserveDataSource": "Aave V3 official address book + runtime eth_getCode check"
+        },
+        "morphoBlue": {
+          "enabled": false,
+          "singleton": ""
+        },
+        "balancerV2": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 161357383,
+          "feeModel": "READ_FEE_FROM_RECEIVE_FLASH_LOAN_CALLBACK"
+        },
+        "eip3156": [],
+        "uniswapV2": {
+          "enabled": false,
+          "quoteProbeEnabled": true,
+          "liveFlashSwapEnabled": false,
+          "factory": "0x0c3c1c532F1e39EdF36BE9Fe0bE1410313E074Bf",
+          "router02": "0x4A7b5Da61326A6379179b40d00F57E5bbDC962c2",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 161357383
+        }
+      }
+    },
+    "56": {
+      "label": "BNB Smart Chain",
+      "providers": {
+        "aaveV3": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "pool": "0x6807dc923806fE8Fd134338EABCA509979a7e0cB",
+          "addressesProvider": "0xff75B6da14FfbbfD355Daf7a2731456b3562Ba6D",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 141656935,
+          "reserveDataSource": "Aave V3 official address book + runtime eth_getCode check"
+        },
+        "morphoBlue": {
+          "enabled": false,
+          "singleton": ""
+        },
+        "balancerV2": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 141656935,
+          "feeModel": "READ_FEE_FROM_RECEIVE_FLASH_LOAN_CALLBACK"
+        },
+        "eip3156": [],
+        "uniswapV2": {
+          "enabled": false,
+          "quoteProbeEnabled": true,
+          "liveFlashSwapEnabled": false,
+          "factory": "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6",
+          "router02": "0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 141656935
+        }
+      }
+    },
+    "137": {
+      "label": "Polygon",
+      "providers": {
+        "aaveV3": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "pool": "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+          "addressesProvider": "0xa97684ead0e402dC232d5A977953DF7ECBaB3CDb",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 99738675,
+          "reserveDataSource": "Aave V3 official address book + runtime eth_getCode check"
+        },
+        "morphoBlue": {
+          "enabled": false,
+          "singleton": ""
+        },
+        "balancerV2": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 99738675,
+          "feeModel": "READ_FEE_FROM_RECEIVE_FLASH_LOAN_CALLBACK"
+        },
+        "eip3156": [],
+        "uniswapV2": {
+          "enabled": false,
+          "quoteProbeEnabled": true,
+          "liveFlashSwapEnabled": false,
+          "factory": "0x9e5A52f57b3038F1B8EeE45F28b3C1967e22799C",
+          "router02": "0xedf6066a2b290C185783862C7F4776A2C8077AD1",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 99738675
+        }
       }
     },
     "8453": {
       "label": "Base",
       "providers": {
-        "aaveV3": { "enabled": false, "pool": "", "reserveDataSource": "Aave V3 market data" },
-        "morphoBlue": { "enabled": false, "singleton": "" },
-        "balancerV2": { "enabled": false, "vault": "" },
-        "eip3156": []
+        "aaveV3": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "pool": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+          "addressesProvider": "0xe20fCBdBfFC4Dd138cE8b2E6FBb6CB49777ad64D",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 75615858,
+          "reserveDataSource": "Aave V3 official address book + runtime eth_getCode check"
+        },
+        "morphoBlue": {
+          "enabled": false,
+          "singleton": ""
+        },
+        "balancerV2": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 75615858,
+          "feeModel": "READ_FEE_FROM_RECEIVE_FLASH_LOAN_CALLBACK"
+        },
+        "eip3156": [],
+        "uniswapV2": {
+          "enabled": false,
+          "quoteProbeEnabled": true,
+          "liveFlashSwapEnabled": false,
+          "factory": "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6",
+          "router02": "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 75615858
+        }
+      }
+    },
+    "42161": {
+      "label": "Arbitrum One",
+      "providers": {
+        "aaveV3": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "pool": "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+          "addressesProvider": "0xa97684ead0e402dC232d5A977953DF7ECBaB3CDb",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 536954010,
+          "reserveDataSource": "Aave V3 official address book + runtime eth_getCode check"
+        },
+        "morphoBlue": {
+          "enabled": false,
+          "singleton": ""
+        },
+        "balancerV2": {
+          "enabled": false,
+          "readOnlyProbeEnabled": true,
+          "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 536954010,
+          "feeModel": "READ_FEE_FROM_RECEIVE_FLASH_LOAN_CALLBACK"
+        },
+        "eip3156": [],
+        "uniswapV2": {
+          "enabled": false,
+          "quoteProbeEnabled": true,
+          "liveFlashSwapEnabled": false,
+          "factory": "0xf1D7CC64Fb4452F05c498126312eBE29f30Fbcf9",
+          "router02": "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+          "feeNumerator": 997,
+          "feeDenominator": 1000,
+          "runtimeCodeVerified": true,
+          "verifiedAtBlock": 536954010
+        }
       }
     }
   },
   "notes": [
-    "Provider addresses are deliberately blank. Populate only from official deployment registries and independently verify chain ID and bytecode.",
-    "A provider being listed does not mean every asset or chain is eligible for flash loans.",
-    "V2 factory fee ratios must match the configured pair implementation; do not assume all forks use 997/1000.",
-    "Flashbots is a transaction relay, not a liquidity provider. A dedicated relay auth key is separate from transaction-signing keys.",
-    "The example configuration is observe-only. V2 flash-swap and Flashbots submission remain disabled."
+    "Official Aave V3, Balancer V2, Uniswap V2 factory and Router02 addresses are populated from the verified deployment registry.",
+    "Read-only provider probes and quote metadata may be used, but all transaction-capable provider flags remain disabled until a BULLX executor is deployed, independently audited and explicitly allowlisted.",
+    "All five external protocol contracts per network have non-empty runtime bytecode at the block recorded in providers.verified-addresses.json; this check does not prove source verification, audit status, liquidity or executable flash capacity.",
+    "No lender, factory, router, asset, adapter or operator is enabled for live execution by this example configuration.",
+    "V2 factory fee ratios are set per factory from the official deployment registry; always revalidate fee math and fork-test before any transaction.",
+    "Flashbots is a transaction relay, not a liquidity provider. Dedicated auth key is separate from transaction-signing keys.",
+    "The example configuration remains observe-only. V2 flash-swap and Flashbots submission remain disabled."
   ]
 }

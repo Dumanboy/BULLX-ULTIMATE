@@ -6,9 +6,17 @@
   "main": "src/economics.js",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "compile": "node scripts/compile.js"
+    "compile": "node scripts/compile.js",
+    "verify:addresses": "node scripts/verify-deployment-registry.js",
+    "deploy:paused": "node scripts/deploy-paused-executor.js"
   },
-  "engines": { "node": ">=20" },
-  "dependencies": { "ethers": "6.17.0" },
-  "devDependencies": { "solc": "0.8.28" }
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ethers": "6.17.0"
+  },
+  "devDependencies": {
+    "solc": "0.8.28"
+  }
 }

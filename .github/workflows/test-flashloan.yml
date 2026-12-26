@@ -42,6 +42,16 @@ jobs:
       - name: Compile Solidity contracts
         run: npm run compile
 
+      - name: Verify external protocol runtime bytecode on all configured chains
+        env:
+          RPC_1: "https://ethereum-rpc.publicnode.com;https://eth.drpc.org;https://cloudflare-eth.com"
+          RPC_56: "https://bsc-rpc.publicnode.com;https://bsc-dataseed.binance.org/;https://public.1rpc.io/bnb"
+          RPC_137: "https://polygon-bor-rpc.publicnode.com;https://polygon-rpc.com;https://polygon.drpc.org"
+          RPC_42161: "https://arbitrum-one-rpc.publicnode.com;https://arb1.arbitrum.io/rpc;https://arbitrum.drpc.org"
+          RPC_10: "https://optimism-rpc.publicnode.com;https://mainnet.optimism.io;https://optimism.drpc.org"
+          RPC_8453: "https://base-rpc.publicnode.com;https://mainnet.base.org;https://base.drpc.org"
+        run: npm run verify:addresses
+
       - name: Verify deployment configuration remains disabled
         run: |
           node - <<'NODE'
