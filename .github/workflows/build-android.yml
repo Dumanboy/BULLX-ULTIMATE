@@ -222,13 +222,6 @@ jobs:
 
           '''
           main = main[:home_start] + home + main[home_end:]
-          finance_marker = "        item {\n            SectionTitle(\"Finance · Flash Loan Desk\", \"فهرست ظرفیت قابل مشاهده به تفکیک ارائه‌دهنده و شبکه؛ نه سقف وام عادی یا TVL.\")\n        }\n"
-          finance_notice = finance_marker + "        item {\n            InfoBanner(\"موتور چندارائه‌دهندهٔ فلش‌لون BULLX در این نسخه به‌صورت ماژول قراردادی و API آماده‌سازی شده است: Aave V3، EIP-3156، Morpho Blue و Balancer V2. این اتصال‌ها هنوز روی شبکه deploy و fork-test نشده‌اند؛ بنابراین این APK فقط دادهٔ خواندنی را نشان می‌دهد و معاملهٔ فلش‌لون واقعی اجرا نمی‌کند.\", Warn)\n        }\n        item {\n            InfoBanner(\"V2 Flash Swap و Flashbots نیز به‌صورت کد منبع مستقل اضافه شده‌اند؛ هنوز Deploy، Fork-test و به API مالی Cloudflare متصل نیستند. ارسال Private Bundle در این نسخه خاموش است و هیچ معامله‌ای از این قابلیت‌ها انجام نمی‌شود. Manuel Flash Arb نیز به‌صورت آداپتر Quote-only برای Arbitrum، Aave V3، Uniswap V3 و SushiSwap V2 اضافه شده است؛ فقط metadata صریح، سود خالص تأییدشده و ظرفیت خواندنی Aave پذیرفته می‌شود و هیچ تراکنش واقعی از آن ارسال نمی‌شود.\", Warn)\n        }\n"
-          if finance_marker not in main:
-              raise SystemExit("Finance screen marker missing; refusing to build without the flash-loan status disclosure")
-          if "معاملهٔ فلش‌لون واقعی اجرا نمی‌کند" not in main:
-              main = main.replace(finance_marker, finance_notice, 1)
-
           main_file.write_text(main)
 
           # JitPack/SciJava are dependency repositories (not only plugin repositories).
@@ -426,6 +419,32 @@ jobs:
           sed -i 's/isVerifiedRead/isLiveRead/g' project/android/app/src/main/java/io/bullx/console/MainActivity.kt
           python3 -m py_compile tools/test-finance-live-patch.py
           python3 tools/test-finance-live-patch.py project/android
+
+      - name: Add Manuel Flash Arb to Finance Desk after live Finance patch (1.15.1)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("project/android/app/src/main/java/io/bullx/console/MainActivity.kt")
+          source = path.read_text()
+          anchor = 'SectionTitle("Finance · Flash Loan Desk"'
+          if source.count(anchor) != 1:
+              raise SystemExit("Finance Desk heading must exist exactly once after the live Finance patch")
+          start = source.index(anchor)
+          item_end = source.find("\\n        }", start)
+          if item_end < 0:
+              raise SystemExit("Finance Desk heading item boundary not found")
+          item_end += len("\\n        }")
+          note = '''
+                  item {
+                      InfoBanner("Manuel Flash Arb · Arbitrum · Aave V3 · Uniswap V3 ↔ SushiSwap V2: آداپتر Quote-only به اسکن BULLX متصل است. فقط Pool و Fee metadata معتبر، سود خالص مثبت و ظرفیت خواندنی Aave پذیرفته می‌شود؛ قرارداد upstream ممیزی نشده و این اتصال تراکنش واقعی ارسال نمی‌کند.", Warn)
+                  }'''
+          if "Manuel Flash Arb · Arbitrum" not in source:
+              source = source[:item_end] + note + source[item_end:]
+          path.write_text(source)
+          print("BULLX_MANUEL_FINANCE_UI_PATCH_OK")
+          PY
 
       - name: Set up Python for MobSFScan
         uses: actions/setup-python@v5
