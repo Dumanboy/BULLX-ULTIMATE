@@ -9,6 +9,7 @@ import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } fr
 import { inspectNadirOpportunity, nadirIntegrationStatus } from './nadir-arbitrage-adapter.mjs';
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
 import { buildAstraTelegramBrief } from './ai-brief.mjs';
+import { buildWorkerApiHeaders } from './worker-auth.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
@@ -35,13 +36,7 @@ const PAIR_WHITELIST = parsePairSet(process.env.BOT_PAIR_WHITELIST || '');
 const PAIR_BLACKLIST = parsePairSet(process.env.BOT_PAIR_BLACKLIST || '');
 
 function apiHeaders() {
-  const headers = { accept: 'application/json', 'content-type': 'application/json' };
-  if (INTERNAL_SERVICE_TOKEN) headers.authorization = 'Bearer ' + INTERNAL_SERVICE_TOKEN;
-  // The currently deployed Worker validates the licensed device headers; send them
-  // alongside the scoped token so the monitor remains compatible during rollout.
-  if (ACCESS_CODE) headers['x-bullx-access-code'] = ACCESS_CODE;
-  if (DEVICE_ID) headers['x-bullx-device-id'] = DEVICE_ID;
-  return headers;
+  return buildWorkerApiHeaders({ internalServiceToken: INTERNAL_SERVICE_TOKEN, accessCode: ACCESS_CODE, deviceId: DEVICE_ID });
 }
 
 async function apiRequest(pathname, { method = 'GET', body, timeoutMs = 25_000 } = {}) {
@@ -67,7 +62,7 @@ const connector = createBullxWorkerConnector(apiRequest);
 const executionGate = liveExecutionGate();
 const state = {
   service: 'BULLX Autonomous Monitor',
-  mode: 'MONITOR_ONLY',
+  mode: 'AUTONOMOUS_SCAN_ONLY',
   status: 'starting',
   startedAt: new Date().toISOString(),
   lastHeartbeat: null,
@@ -357,7 +352,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
-      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage'] });
+      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage'] });
       return;
     }
     if (req.method === 'GET' && (url.pathname === '/status' || url.pathname === '/analytics')) {
@@ -380,7 +375,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (req.method === 'GET' && url.pathname === '/integrations') {
-      sendJson(res, 200, { mode: 'QUOTE_ONLY', integrations: [nadirIntegrationStatus()] });
+      sendJson(res, 200, { mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, integrations: [nadirIntegrationStatus()] });
       return;
     }
     if (req.method === 'GET' && url.pathname === '/strategies') {
