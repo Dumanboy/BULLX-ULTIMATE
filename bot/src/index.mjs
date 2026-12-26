@@ -24,6 +24,7 @@ const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 const CONTROL_TOKEN = process.env.BOT_CONTROL_TOKEN || '';
 const BOT_ENABLED = String(process.env.BOT_ENABLED ?? 'true').toLowerCase() !== 'false';
+const BOT_AI_TELEGRAM_BRIEF = String(process.env.BOT_AI_TELEGRAM_BRIEF ?? 'true').toLowerCase() !== 'false';
 const DATA_DIR = path.resolve(process.env.BOT_DATA_DIR || './bot/data');
 
 function parsePairSet(value) {
@@ -235,14 +236,16 @@ async function handleScanResult(task, result) {
     log('positive_net_candidate', event);
     try {
       let telegramText = formatOpportunity(task.chain, opportunity, capacityCheck.provider, strategy);
-      try {
-        const aiBrief = await buildAstraTelegramBrief(apiRequest, event);
-        if (aiBrief?.answer) {
-          const label = aiBrief.provider === 'VERCEL_AI_GATEWAY' ? 'GPT-6.3 Astra' : 'BULLX AI';
-          telegramText += '\n\n' + label + ': ' + aiBrief.answer;
+      if (BOT_AI_TELEGRAM_BRIEF) {
+        try {
+          const aiBrief = await buildAstraTelegramBrief(apiRequest, event);
+          if (aiBrief?.answer) {
+            const label = aiBrief.provider === 'VERCEL_AI_GATEWAY' ? 'GPT-6.3 Astra' : 'BULLX AI';
+            telegramText += '\n\n' + label + ': ' + aiBrief.answer;
+          }
+        } catch (aiError) {
+          log('astra_telegram_brief_failed', { error: String(aiError?.message || aiError).slice(0, 180) });
         }
-      } catch (aiError) {
-        log('astra_telegram_brief_failed', { error: String(aiError?.message || aiError).slice(0, 180) });
       }
       if (await sendTelegramMessage(telegramText)) {
         state.totalAlertsSent += 1;
