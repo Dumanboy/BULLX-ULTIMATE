@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.11.3
+    name: Build and verify BULLX Android 1.11.4
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -358,6 +358,25 @@ jobs:
           print("COMPOSE_IMPORTS_OK", changed)
           PY
 
+      - name: Set release version metadata to 1.11.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("project/android/app/build.gradle.kts")
+          source = path.read_text()
+          if 'versionName = "1.11.3"' not in source or "versionCode = 34" not in source:
+              raise SystemExit("Expected source metadata 1.11.3 / versionCode 34")
+          source, name_count = re.subn(r'versionName\\s*=\\s*"1\\.11\\.3"', 'versionName = "1.11.4"', source, count=1)
+          source, code_count = re.subn(r'versionCode\\s*=\\s*34', 'versionCode = 35', source, count=1)
+          if name_count != 1 or code_count != 1:
+              raise SystemExit("Unable to set release version metadata")
+          path.write_text(source)
+          print("BULLX_RELEASE_VERSION_METADATA_OK")
+          PY
+
       - name: Set up Python for MobSFScan
         uses: actions/setup-python@v5
         with:
@@ -382,7 +401,7 @@ jobs:
       - name: Retain MobSFScan results
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-MobSFScan-1.11.3
+          name: BULLX-Android-MobSFScan-1.11.4
           path: ${{ runner.temp }}/mobsfscan.sarif
           if-no-files-found: error
           retention-days: 30
@@ -390,7 +409,7 @@ jobs:
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.11.3
+          name: BULLX-Android-Source-1.11.4
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -414,14 +433,90 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager --install 'platforms;android-37.2' 'build-tools;37.0.0'
 
-      - name: Build universal debug APK
+      - name: Prepare BULLX release signing keystore
+        env:
+          BULLX_ANDROID_SIGNING_BUNDLE: ${{ secrets.BULLX_ANDROID_SIGNING_BUNDLE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          import pathlib
+          import sys
+
+          raw = os.environ.get("BULLX_ANDROID_SIGNING_BUNDLE", "")
+          if not raw.strip():
+              raise SystemExit("Missing GitHub Actions secret BULLX_ANDROID_SIGNING_BUNDLE. Add the existing signing-bundle JSON in Repository Settings > Secrets and variables > Actions.")
+          try:
+              bundle = json.loads(raw)
+          except json.JSONDecodeError:
+              try:
+                  bundle = json.loads(base64.b64decode(raw).decode("utf-8"))
+              except Exception as exc:
+                  raise SystemExit("BULLX_ANDROID_SIGNING_BUNDLE must contain the signing JSON.") from exc
+
+          flat = {}
+          def walk(value):
+              if isinstance(value, dict):
+                  for key, item in value.items():
+                      normalized = "".join(ch for ch in str(key).lower() if ch.isalnum())
+                      flat[normalized] = item
+                      walk(item)
+              elif isinstance(value, list):
+                  for item in value:
+                      walk(item)
+          walk(bundle)
+
+          def pick(*names):
+              for name in names:
+                  value = flat.get("".join(ch for ch in name.lower() if ch.isalnum()))
+                  if isinstance(value, str) and value.strip():
+                      return value.strip()
+              return None
+
+          encoded = pick("keystoreBase64", "keystoreFileBase64", "keystore_b64", "storeFileBase64")
+          store_password = pick("keystorePassword", "storePassword", "storePass", "store_password")
+          alias = pick("keyAlias", "alias", "key_alias")
+          key_password = pick("keyPassword", "keyPass", "key_password") or store_password
+          if not all((encoded, store_password, alias, key_password)):
+              raise SystemExit("Signing bundle is missing keystoreBase64, storePassword/keystorePassword, keyAlias/alias, or keyPassword.")
+          if encoded.startswith("data:") and "," in encoded:
+              encoded = encoded.split(",", 1)[1]
+          try:
+              key_bytes = base64.b64decode(encoded, validate=True)
+          except Exception as exc:
+              raise SystemExit("The keystoreBase64 field is not valid base64.") from exc
+          if len(key_bytes) < 1024:
+              raise SystemExit("Decoded keystore is unexpectedly small; refusing to sign.")
+          for value in (store_password, alias, key_password):
+              if "\n" in value or "\r" in value:
+                  raise SystemExit("Signing values must not contain newline characters.")
+          key_file = pathlib.Path(os.environ["RUNNER_TEMP"]) / "bullx-release.keystore"
+          key_file.write_bytes(key_bytes)
+          env_values = {
+              "BULLX_KEYSTORE_FILE": str(key_file),
+              "BULLX_KEYSTORE_PASSWORD": store_password,
+              "BULLX_KEY_ALIAS": alias,
+              "BULLX_KEY_PASSWORD": key_password,
+          }
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              for name, value in env_values.items():
+                  env_file.write(f"{name}={value}\n")
+          print(f"::add-mask::{store_password}")
+          print(f"::add-mask::{key_password}")
+          print("BULLX_RELEASE_SIGNING_BUNDLE_VALIDATED")
+          PY
+
+      - name: Build universal release APK
         env:
           REOWN_PROJECT_ID: ${{ secrets.REOWN_PROJECT_ID }}
         working-directory: project/android
         shell: bash
         run: |
           set +e
-          gradle --no-daemon --stacktrace --info clean :app:assembleDebug :app:lintDebug > "$RUNNER_TEMP/gradle-build.log" 2>&1
+          gradle --no-daemon --stacktrace --info clean :app:assembleRelease :app:lintRelease > "$RUNNER_TEMP/gradle-build.log" 2>&1
           status=$?
           tail -n 160 "$RUNNER_TEMP/gradle-build.log"
           exit "$status"
@@ -437,27 +532,33 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Verify APK metadata and signature
+      - name: Verify release APK metadata and signature
         shell: bash
         run: |
           set -euo pipefail
-          APK=project/android/app/build/outputs/apk/debug/app-debug.apk
+          APK=project/android/app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='34' versionName='1.11.3'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='35' versionName='1.11.4'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
+          if grep -q "application-debuggable" <<< "$BADGING"; then
+            echo "Release APK is unexpectedly debuggable" >&2
+            exit 1
+          fi
+          SIGNATURE="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK")"
+          grep -F "CN=BULLX Android Release" <<< "$SIGNATURE"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.11.3-universal-debug.apk
+          cp "$APK" dist/BULLX-Android-v1.11.4-universal-release.apk
+          printf '%s\n' "$SIGNATURE" > dist/BULLX-Android-Release-Certificate.txt
 
       - name: Generate SHA-256 checksum
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
 
-      - name: Upload installable APK
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.11.3
+          name: BULLX-Android-v1.11.4
           path: dist/*
           if-no-files-found: error
           retention-days: 90
