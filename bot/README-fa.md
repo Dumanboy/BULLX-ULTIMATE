@@ -12,6 +12,7 @@
 - ثبت تاریخچه Quote در JSONL با allowlist فیلدها؛ کلید API، activation code و wallet key ذخیره نمی‌شوند.
 - گزارش /analytics شامل quote replay، pass-rate، mean/median/p95، بدترین Quote منفی و threshold heuristic با holdout زمانی ۷۰/۳۰.
 - cooldown هشدار، سقف هشدار ساعتی، Telegram، توقف/ادامه کنترل‌شده و health/status endpoint.
+- اتصال adapter مخزن NadirAliOfficial به نام‌های DEX و metadata مسیرهای BULLX؛ فقط Quoteهای Worker پذیرفته می‌شوند و تخمین سود مخزن قدیمی منبع حقیقت نیست.
 
 ## وضعیت راهبردها
 
@@ -19,6 +20,7 @@
 |---|---|---|
 | Cross-DEX | Quote-only؛ وابسته به پاسخ API | مقایسه venue/poolهای متفاوت در همان جفت و شبکه |
 | Fee-tier | Quote-only؛ مشروط | همان DEX با fee tier متفاوت که باید صریح در پاسخ API باشد |
+| NadirAliOfficial adapter | متصل به Quote Pipeline؛ فقط‌خواندنی | نگاشت Uniswap V2/V3، SushiSwap، Balancer، Curve و DODO؛ قرارداد/امضاکننده قدیمی وارد BULLX نشده است |
 | Triangular | خاموش | API فعلی سه Quote پیوسته و خروجی هر مرحله را ارائه نمی‌کند |
 | New-pool radar | خاموش | ایندکسر رویداد Factory و کنترل honeypot/sell-test متصل نیست |
 | Historical replay | فعال روی نمونه‌های ذخیره‌شده | بازپخش Quote است؛ Fill یا P/L تحقق‌یافته نیست |
@@ -34,6 +36,7 @@ Worker مالی موجود فقط Aave V3 و Morpho Blue را به‌صورت re
 - GET /status: وضعیت و شمارنده‌ها؛ نیازمند Authorization: Bearer BOT_CONTROL_TOKEN.
 - GET /analytics?limit=5000: گزارش replay و calibration؛ نیازمند همان توکن.
 - GET /strategies: رجیستری راهبردها و وضعیت واقعی؛ اطلاعات حساس ندارد.
+- GET /integrations: وضعیت adapter مخزن NadirAliOfficial و حالت اتصال Quote-only؛ اطلاعات حساس ندارد.
 - POST /control/pause و /control/resume: نیازمند توکن کنترل.
 
 برای حفظ تاریخچه بعد از redeploy، Railway Volume را به /data متصل و BOT_DATA_DIR=/data تنظیم کنید. بدون volume، فایل‌های runtime ممکن است با جایگزینی کانتینر از بین بروند.
