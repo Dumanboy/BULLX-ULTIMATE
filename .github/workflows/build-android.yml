@@ -432,10 +432,10 @@ jobs:
           if source.count(anchor) != 1:
               raise SystemExit("Finance Desk heading must exist exactly once after the live Finance patch")
           start = source.index(anchor)
-          item_end = source.find("\\n        }", start)
+          item_end = source.find("\n        }", start)
           if item_end < 0:
               raise SystemExit("Finance Desk heading item boundary not found")
-          item_end += len("\\n        }")
+          item_end += len("\n        }")
           note = '''
                   item {
                       InfoBanner("Manuel Flash Arb · Arbitrum · Aave V3 · Uniswap V3 ↔ SushiSwap V2: آداپتر Quote-only به اسکن BULLX متصل است. فقط Pool و Fee metadata معتبر، سود خالص مثبت و ظرفیت خواندنی Aave پذیرفته می‌شود؛ قرارداد upstream ممیزی نشده و این اتصال تراکنش واقعی ارسال نمی‌کند.", Warn)
