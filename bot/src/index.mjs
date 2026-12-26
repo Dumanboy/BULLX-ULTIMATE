@@ -35,9 +35,8 @@ const PAIR_BLACKLIST = parsePairSet(process.env.BOT_PAIR_BLACKLIST || '');
 
 function apiHeaders() {
   const headers = { accept: 'application/json', 'content-type': 'application/json' };
-  if (INTERNAL_SERVICE_TOKEN) headers.authorization = 'Bearer ' + INTERNAL_SERVICE_TOKEN;
-  // The currently deployed Worker validates the licensed device headers; send them
-  // alongside the scoped token so the monitor remains compatible during rollout.
+  if (INTERNAL_SERVICE_TOKEN) headers['x-bullx-internal-service-token'] = INTERNAL_SERVICE_TOKEN;
+  // Legacy licensed-device authentication remains available only as a fallback.
   if (ACCESS_CODE) headers['x-bullx-access-code'] = ACCESS_CODE;
   if (DEVICE_ID) headers['x-bullx-device-id'] = DEVICE_ID;
   return headers;

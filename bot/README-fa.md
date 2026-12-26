@@ -1,6 +1,6 @@
 # BULLX Autonomous Scanner 1.12.0
 
-این سرویس Node.js از اپ اندروید جداست. پس از Deploy روی یک میزبان persistent، می‌تواند بدون باز بودن اپ به‌صورت پیوسته Quoteهای API فعلی BULLX را بخواند، ظرفیت قابل‌تأیید Aave/Morpho را بررسی کند، تاریخچه بسازد و هشدار بدهد. این سورس در این تغییر Deploy نشده و هنوز در حال اجرا نیست.
+این سرویس Node.js از اپ اندروید جداست. پس از Deploy روی یک میزبان persistent، می‌تواند بدون باز بودن اپ به‌صورت پیوسته Quoteهای API فعلی BULLX را بخواند، ظرفیت قابل‌تأیید Aave/Morpho را بررسی کند، تاریخچه بسازد و هشدار بدهد. با استقرار شاخهٔ مستقل bot در Railway، سرویس ابری می‌تواند بدون باز بودن اپ اسکن کند؛ این ربات هنوز executor و امضاکنندهٔ تراکنش ندارد.
 
 ## قابلیت‌های پیاده‌سازی‌شده
 
@@ -48,14 +48,14 @@ Worker مالی موجود فقط Aave V3 و Morpho Blue را به‌صورت re
 
 ## متغیرهای محیطی
 
-BULLX_API_BASE_URL, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, BOT_AI_TELEGRAM_BRIEF, BOT_ENABLED, BOT_SCAN_INTERVAL_MS, BOT_CAPACITY_REFRESH_MS, BOT_MIN_NET_PROFIT_USD, BOT_MIN_NET_PROFIT_PERCENT, BOT_ALERT_COOLDOWN_MS, BOT_MAX_ALERTS_PER_HOUR, BOT_CONTROL_TOKEN, BOT_DATA_DIR, BOT_PAIR_WHITELIST, BOT_PAIR_BLACKLIST, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+BULLX_API_BASE_URL, BULLX_INTERNAL_SERVICE_TOKEN, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, BOT_AI_TELEGRAM_BRIEF, BOT_ENABLED, BOT_SCAN_INTERVAL_MS, BOT_CAPACITY_REFRESH_MS, BOT_MIN_NET_PROFIT_USD, BOT_MIN_NET_PROFIT_PERCENT, BOT_ALERT_COOLDOWN_MS, BOT_MAX_ALERTS_PER_HOUR, BOT_CONTROL_TOKEN, BOT_DATA_DIR, BOT_PAIR_WHITELIST, BOT_PAIR_BLACKLIST, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
 
-کد فعال‌سازی/شناسه دستگاه و کلید Telegram را فقط به‌صورت Secret در محیط سرویس قرار دهید. کلید خصوصی کیف پول اصلاً برای این سرویس لازم نیست؛ این پروژه متغیر PRIVATE_KEY یا مسیر امضا ندارد.
+توکن سرویس BULLX_INTERNAL_SERVICE_TOKEN را فقط در Secretهای Cloudflare Worker و Railway قرار دهید؛ این توکن صرفاً به endpointهای read-only اسکن و Quote دسترسی دارد. BULLX_ACCESS_CODE و BULLX_DEVICE_ID فقط برای fallback قدیمی‌اند. کلید Telegram نیز فقط Secret باشد. کلید خصوصی کیف پول برای این سرویس استفاده نمی‌شود.
 
 ## راه‌اندازی Railway
 
 1. Repository Dumanboy/BULLX-ULTIMATE را به‌عنوان Persistent Service از شاخه موردنظر Deploy کنید.
-2. BULLX_ACCESS_CODE و BULLX_DEVICE_ID را فقط در Secretهای سرویس ثبت کنید؛ آنها را در Chat یا Source کنترل نسخه قرار ندهید.
+2. BULLX_INTERNAL_SERVICE_TOKEN را یکسان در Secretهای Cloudflare Worker و Railway ثبت کنید؛ آن را در Chat یا Source کنترل نسخه قرار ندهید. دسترسی این توکن فقط برای پنج مسیر اسکن/Quote محدود است.
 3. BOT_CONTROL_TOKEN قوی بسازید؛ BOT_ENABLED=true قرار دهید؛ برای نگهداری تاریخچه Volume را به /data متصل کنید.
 4. پس از تأیید /health و /status، Telegram token و chat ID خودتان را در Secretها قرار دهید.
 5. سرویس را در MONITOR_ONLY نگه دارید؛ هیچ مسیر امضا یا ارسال تراکنش در این کد وجود ندارد.
