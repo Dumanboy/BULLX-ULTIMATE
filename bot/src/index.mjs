@@ -10,6 +10,7 @@ import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } fr
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
 import { buildAstraTelegramBrief } from './ai-brief.mjs';
 import { classifyManuelFlashArb, manuelFlashArbStatus } from './manuel-flash-arb.mjs';
+import { flashloanProviderStatus } from './flashloan-provider-status.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
@@ -332,6 +333,7 @@ function safeStatus() {
     pairWhitelistCount: PAIR_WHITELIST.size,
     pairBlacklistCount: PAIR_BLACKLIST.size,
     manuelFlashArb: manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED),
+    flashLoanProviders: flashloanProviderStatus(),
   };
 }
 
@@ -386,6 +388,7 @@ const server = http.createServer(async (req, res) => {
         mode: 'AUTONOMOUS_SCAN_ONLY',
         liveExecutionEnabled: false,
         integrations: [manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)],
+        flashLoanProviders: flashloanProviderStatus(),
       });
       return;
     }
