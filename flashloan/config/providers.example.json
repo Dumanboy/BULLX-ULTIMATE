@@ -128,6 +128,20 @@
           "feeDenominator": 1000,
           "runtimeCodeVerified": true,
           "verifiedAtBlock": 26716628
+        },
+        "uniswapV3Flash": {
+          "enabled": false,
+          "poolRegistry": "",
+          "feeTiers": [
+            100,
+            500,
+            3000,
+            10000
+          ],
+          "readOnlyProbeEnabled": false,
+          "liveExecutionEnabled": false,
+          "capacitySemantics": "POOL_TOKEN_BALANCE_UPPER_BOUND_NOT_EXECUTABLE_CAPACITY",
+          "note": "Configure only official pool addresses after chain/token/fee verification; run same-block simulation and audit before any execution."
         }
       }
     },
@@ -166,6 +180,20 @@
           "feeDenominator": 1000,
           "runtimeCodeVerified": true,
           "verifiedAtBlock": 161357383
+        },
+        "uniswapV3Flash": {
+          "enabled": false,
+          "poolRegistry": "",
+          "feeTiers": [
+            100,
+            500,
+            3000,
+            10000
+          ],
+          "readOnlyProbeEnabled": false,
+          "liveExecutionEnabled": false,
+          "capacitySemantics": "POOL_TOKEN_BALANCE_UPPER_BOUND_NOT_EXECUTABLE_CAPACITY",
+          "note": "Configure only official pool addresses after chain/token/fee verification; run same-block simulation and audit before any execution."
         }
       }
     },
@@ -204,6 +232,20 @@
           "feeDenominator": 1000,
           "runtimeCodeVerified": true,
           "verifiedAtBlock": 141656935
+        },
+        "uniswapV3Flash": {
+          "enabled": false,
+          "poolRegistry": "",
+          "feeTiers": [
+            100,
+            500,
+            3000,
+            10000
+          ],
+          "readOnlyProbeEnabled": false,
+          "liveExecutionEnabled": false,
+          "capacitySemantics": "POOL_TOKEN_BALANCE_UPPER_BOUND_NOT_EXECUTABLE_CAPACITY",
+          "note": "Configure only official pool addresses after chain/token/fee verification; run same-block simulation and audit before any execution."
         }
       }
     },
@@ -242,6 +284,20 @@
           "feeDenominator": 1000,
           "runtimeCodeVerified": true,
           "verifiedAtBlock": 99738675
+        },
+        "uniswapV3Flash": {
+          "enabled": false,
+          "poolRegistry": "",
+          "feeTiers": [
+            100,
+            500,
+            3000,
+            10000
+          ],
+          "readOnlyProbeEnabled": false,
+          "liveExecutionEnabled": false,
+          "capacitySemantics": "POOL_TOKEN_BALANCE_UPPER_BOUND_NOT_EXECUTABLE_CAPACITY",
+          "note": "Configure only official pool addresses after chain/token/fee verification; run same-block simulation and audit before any execution."
         }
       }
     },
@@ -280,6 +336,20 @@
           "feeDenominator": 1000,
           "runtimeCodeVerified": true,
           "verifiedAtBlock": 75615858
+        },
+        "uniswapV3Flash": {
+          "enabled": false,
+          "poolRegistry": "",
+          "feeTiers": [
+            100,
+            500,
+            3000,
+            10000
+          ],
+          "readOnlyProbeEnabled": false,
+          "liveExecutionEnabled": false,
+          "capacitySemantics": "POOL_TOKEN_BALANCE_UPPER_BOUND_NOT_EXECUTABLE_CAPACITY",
+          "note": "Configure only official pool addresses after chain/token/fee verification; run same-block simulation and audit before any execution."
         }
       }
     },
@@ -318,6 +388,20 @@
           "feeDenominator": 1000,
           "runtimeCodeVerified": true,
           "verifiedAtBlock": 536954010
+        },
+        "uniswapV3Flash": {
+          "enabled": false,
+          "poolRegistry": "",
+          "feeTiers": [
+            100,
+            500,
+            3000,
+            10000
+          ],
+          "readOnlyProbeEnabled": false,
+          "liveExecutionEnabled": false,
+          "capacitySemantics": "POOL_TOKEN_BALANCE_UPPER_BOUND_NOT_EXECUTABLE_CAPACITY",
+          "note": "Configure only official pool addresses after chain/token/fee verification; run same-block simulation and audit before any execution."
         }
       }
     }
@@ -330,5 +414,6 @@
     "V2 factory fee ratios are set per factory from the official deployment registry; always revalidate fee math and fork-test before any transaction.",
     "Flashbots is a transaction relay, not a liquidity provider. Dedicated auth key is separate from transaction-signing keys.",
     "The example configuration remains observe-only. V2 flash-swap and Flashbots submission remain disabled."
-  ]
+  ],
+  "providerCatalogSource": "flashloan/src/provider-catalog.js"
 }
