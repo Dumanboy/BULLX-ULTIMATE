@@ -1,12 +1,19 @@
 'use strict';
 
 const { Contract, isAddress, getAddress } = require('ethers');
+const { evaluateUniswapV3FlashCapacity } = require('./uniswap-v3-flash');
 
 const ERC20_ABI = ['function balanceOf(address account) view returns (uint256)'];
 const AAVE_POOL_ABI = ['function FLASHLOAN_PREMIUM_TOTAL() view returns (uint128)'];
 const EIP3156_ABI = [
   'function maxFlashLoan(address token) view returns (uint256)',
   'function flashFee(address token,uint256 amount) view returns (uint256)',
+];
+const UNISWAP_V3_POOL_ABI = [
+  'function token0() view returns (address)',
+  'function token1() view returns (address)',
+  'function fee() view returns (uint24)',
+  'function liquidity() view returns (uint128)',
 ];
 
 function address(value, label) {
@@ -112,9 +119,52 @@ async function probeBalancerV2({ provider, vault, asset }) {
   };
 }
 
+
+/**
+ * A Uniswap V3 pool's ERC-20 balance is only a same-block upper bound. This
+ * probe deliberately does not convert it into executable flash capacity.
+ */
+async function probeUniswapV3FlashPool({ provider, pool, asset, requestedAmount }) {
+  const poolAddress = address(pool, 'pool');
+  const tokenAddress = address(asset, 'asset');
+  const poolContract = new Contract(poolAddress, UNISWAP_V3_POOL_ABI, provider);
+  const blockNumber = await provider.getBlockNumber();
+  const [token0Value, token1Value, feeValue, liquidityValue] = await Promise.all([
+    poolContract.token0({ blockTag: blockNumber }),
+    poolContract.token1({ blockTag: blockNumber }),
+    poolContract.fee({ blockTag: blockNumber }),
+    poolContract.liquidity({ blockTag: blockNumber }),
+  ]);
+  const token0 = address(token0Value, 'token0');
+  const token1 = address(token1Value, 'token1');
+  if (token0 === token1 || (tokenAddress !== token0 && tokenAddress !== token1)) {
+    throw new TypeError('asset is not one of the pool tokens');
+  }
+  const token = new Contract(tokenAddress, ERC20_ABI, provider);
+  const balance = await token.balanceOf(poolAddress, { blockTag: blockNumber });
+  const result = evaluateUniswapV3FlashCapacity({
+    requestedAmount: requestedAmount == null ? 0n : requestedAmount,
+    poolTokenBalance: balance,
+    activeLiquidity: liquidityValue,
+    feePpm: feeValue,
+  });
+  return Object.freeze({
+    provider: 'UNISWAP_V3_POOL_FLASH',
+    pool: poolAddress,
+    asset: tokenAddress,
+    token0,
+    token1,
+    otherAsset: tokenAddress === token0 ? token1 : token0,
+    ...result,
+    blockNumber: Number(blockNumber),
+    feeStatus: 'POOL_FEE_READ_AND_CALCULATED',
+  });
+}
+
 module.exports = {
   probeAaveV3,
   probeEip3156,
   probeMorphoBlue,
   probeBalancerV2,
+  probeUniswapV3FlashPool,
 };
