@@ -69,6 +69,13 @@ interface IBalancerVaultFlash {
     ) external;
 }
 
+/// Uniswap V3 pools expose a same-transaction flash primitive with token-side fees.
+interface IUniswapV3FlashPool {
+    function token0() external view returns (address);
+    function token1() external view returns (address);
+    function flash(address recipient, uint256 amount0, uint256 amount1, bytes calldata data) external;
+}
+
 /// @title BULLX Multi-Provider Flash Executor
 /// @notice Atomic single-asset flash execution. No arbitrary target calls or user-supplied router addresses.
 /// @dev Profit is measured after lender repayment and before external gas/L1/MEV costs.
@@ -81,7 +88,8 @@ contract BullxMultiProviderFlashExecutor is
         AAVE_V3,
         ERC3156,
         MORPHO_BLUE,
-        BALANCER_V2
+        BALANCER_V2,
+        UNISWAP_V3_POOL
     }
 
     struct ExecutionPlan {
@@ -325,6 +333,19 @@ contract BullxMultiProviderFlashExecutor is
             IBalancerVaultFlash(plan.provider).flashLoan(
                 IBalancerFlashRecipient(address(this)), tokens, amounts, payload
             );
+        } else if (kind == ProviderKind.UNISWAP_V3_POOL) {
+            address token0 = IUniswapV3FlashPool(plan.provider).token0();
+            address token1 = IUniswapV3FlashPool(plan.provider).token1();
+            if (token0 == address(0) || token1 == address(0) || token0 == token1) {
+                revert InvalidPlan();
+            }
+            if (plan.asset == token0) {
+                IUniswapV3FlashPool(plan.provider).flash(address(this), plan.amount, 0, payload);
+            } else if (plan.asset == token1) {
+                IUniswapV3FlashPool(plan.provider).flash(address(this), 0, plan.amount, payload);
+            } else {
+                revert InvalidPlan();
+            }
         } else {
             revert ProviderNotAllowed();
         }
@@ -383,6 +404,22 @@ contract BullxMultiProviderFlashExecutor is
         return true;
     }
 
+    /// @notice Uniswap V3 pool flash callback. Exactly one token side may be borrowed.
+    function uniswapV3FlashCallback(uint256 fee0, uint256 fee1, bytes calldata data) external {
+        if (providerKinds[msg.sender] != ProviderKind.UNISWAP_V3_POOL) revert CallbackNotAuthorized();
+        address token0 = IUniswapV3FlashPool(msg.sender).token0();
+        address token1 = IUniswapV3FlashPool(msg.sender).token1();
+        uint256 fee;
+        if (pendingAsset == token0 && token0 != address(0) && fee1 == 0) {
+            fee = fee0;
+        } else if (pendingAsset == token1 && token1 != address(0) && fee0 == 0) {
+            fee = fee1;
+        } else {
+            revert CallbackNotAuthorized();
+        }
+        _processCallback(data, pendingAsset, pendingAmount, fee, false);
+    }
+
     /// @notice Morpho Blue flash-loan callback. Morpho's current core interface charges zero fee.
     function onMorphoFlashLoan(uint256 assets, bytes calldata data) external {
         if (providerKinds[msg.sender] != ProviderKind.MORPHO_BLUE) revert CallbackNotAuthorized();
@@ -429,6 +466,7 @@ contract BullxMultiProviderFlashExecutor is
             (kind == ProviderKind.ERC3156 && pushRepayment) ||
             (kind == ProviderKind.MORPHO_BLUE && pushRepayment) ||
             (kind == ProviderKind.BALANCER_V2 && !pushRepayment) ||
+            (kind == ProviderKind.UNISWAP_V3_POOL && pushRepayment) ||
             kind == ProviderKind.NONE
         ) revert CallbackNotAuthorized();
 
