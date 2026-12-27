@@ -1,0 +1,376 @@
+{
+  "schemaVersion": 1,
+  "label": "BULLX verified external deployment addresses",
+  "status": "OFFICIAL_ADDRESS_AND_RUNTIME_CODE_VERIFIED",
+  "checkedAt": "2026-12-26T19:32:28.858Z",
+  "liveExecutionEnabled": false,
+  "executor": {
+    "multiProviderDeployed": false,
+    "v2FlashSwapDeployed": false,
+    "pausedOnDeployment": true
+  },
+  "verificationPolicy": {
+    "addressSources": "Official protocol deployment registries",
+    "runtimeCodeCheck": "PASSED_IN_GITHUB_ACTIONS_RUN_51997555480; eth_chainId matched and eth_getCode returned non-empty runtime bytecode for all five registered external contracts on all six networks.",
+    "requireChainIdMatch": true,
+    "requireNonEmptyRuntimeBytecode": true,
+    "requireForkTests": true,
+    "requireIndependentSecurityAudit": true,
+    "runtimeCodeVerificationRunId": 51997555480
+  },
+  "sourceUrls": {
+    "aaveV3": "https://github.com/aave-dao/aave-address-book/tree/main/src",
+    "balancerV2": "https://github.com/balancer/balancer-deployments/tree/master/addresses",
+    "uniswapV2": "https://developers.uniswap.org/docs/protocols/v2/deployments"
+  },
+  "networks": {
+    "1": {
+      "name": "Ethereum",
+      "chainId": 1,
+      "aaveV3": {
+        "readOnlyProbeEnabled": true,
+        "pool": "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2",
+        "addressesProvider": "0x2f39d218133AFaB8F2B819B1066c7E434Ad94E9e"
+      },
+      "balancerV2": {
+        "readOnlyProbeEnabled": true,
+        "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8"
+      },
+      "uniswapV2": {
+        "quoteProbeEnabled": true,
+        "liveFlashSwapEnabled": false,
+        "factory": "0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f",
+        "router02": "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
+        "feeNumerator": 997,
+        "feeDenominator": 1000
+      },
+      "runtimeCodeVerification": {
+        "status": "RUNTIME_CODE_PRESENT",
+        "blockNumber": 26716628,
+        "rpcUrl": "https://ethereum-rpc.publicnode.com",
+        "contracts": {
+          "Aave V3 Pool": {
+            "address": "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2",
+            "runtimeCodeBytes": 2400,
+            "runtimeCodeHash": "0x96107dc4006b4c7fecd1827cfb275ffeef31e6194cd50466f85f8eb24ccf2679",
+            "hasRuntimeCode": true
+          },
+          "Aave AddressesProvider": {
+            "address": "0x2f39d218133AFaB8F2B819B1066c7E434Ad94E9e",
+            "runtimeCodeBytes": 9846,
+            "runtimeCodeHash": "0x0f8c7f9c735ac0f3f35b1e78882a617380549def43faeca0d959d5aadd81dee4",
+            "hasRuntimeCode": true
+          },
+          "Balancer V2 Vault": {
+            "address": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+            "runtimeCodeBytes": 24512,
+            "runtimeCodeHash": "0x9eb70db20a41bfbf4b022fd070fa7f154b7c4aec98177120dde7a958384f4e66",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Factory": {
+            "address": "0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f",
+            "runtimeCodeBytes": 13859,
+            "runtimeCodeHash": "0xbab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Router02": {
+            "address": "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
+            "runtimeCodeBytes": 21943,
+            "runtimeCodeHash": "0xa324bc7db3d091b6f1a2d526e48a9c7039e03b3cc35f7d44b15ac7a1544c11d2",
+            "hasRuntimeCode": true
+          }
+        }
+      }
+    },
+    "10": {
+      "name": "Optimism",
+      "chainId": 10,
+      "aaveV3": {
+        "readOnlyProbeEnabled": true,
+        "pool": "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+        "addressesProvider": "0xa97684ead0e402dC232d5A977953DF7ECBaB3CDb"
+      },
+      "balancerV2": {
+        "readOnlyProbeEnabled": true,
+        "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8"
+      },
+      "uniswapV2": {
+        "quoteProbeEnabled": true,
+        "liveFlashSwapEnabled": false,
+        "factory": "0x0c3c1c532F1e39EdF36BE9Fe0bE1410313E074Bf",
+        "router02": "0x4A7b5Da61326A6379179b40d00F57E5bbDC962c2",
+        "feeNumerator": 997,
+        "feeDenominator": 1000
+      },
+      "runtimeCodeVerification": {
+        "status": "RUNTIME_CODE_PRESENT",
+        "blockNumber": 161357383,
+        "rpcUrl": "https://optimism-rpc.publicnode.com",
+        "contracts": {
+          "Aave V3 Pool": {
+            "address": "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+            "runtimeCodeBytes": 2400,
+            "runtimeCodeHash": "0xf168c2e9e4d04292c7d5d526a9a917175a44369ab63a2f9997537acf0ffaaf2e",
+            "hasRuntimeCode": true
+          },
+          "Aave AddressesProvider": {
+            "address": "0xa97684ead0e402dC232d5A977953DF7ECBaB3CDb",
+            "runtimeCodeBytes": 9846,
+            "runtimeCodeHash": "0x1a95f317ee56e0b9aedc4f4b7abd9e546dc45c26d1d77e95bcf62b789d9a5486",
+            "hasRuntimeCode": true
+          },
+          "Balancer V2 Vault": {
+            "address": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+            "runtimeCodeBytes": 24512,
+            "runtimeCodeHash": "0x357fe79fc741b850822ac74408e9f299972abd642e73deb262bbe588094f0625",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Factory": {
+            "address": "0x0c3c1c532F1e39EdF36BE9Fe0bE1410313E074Bf",
+            "runtimeCodeBytes": 13859,
+            "runtimeCodeHash": "0xbab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Router02": {
+            "address": "0x4A7b5Da61326A6379179b40d00F57E5bbDC962c2",
+            "runtimeCodeBytes": 17891,
+            "runtimeCodeHash": "0x64164135a95adcc5b90301e05f79b000f524d817ae387be43a25ee5e4c3c55ce",
+            "hasRuntimeCode": true
+          }
+        }
+      }
+    },
+    "56": {
+      "name": "BNB Smart Chain",
+      "chainId": 56,
+      "aaveV3": {
+        "readOnlyProbeEnabled": true,
+        "pool": "0x6807dc923806fE8Fd134338EABCA509979a7e0cB",
+        "addressesProvider": "0xff75B6da14FfbbfD355Daf7a2731456b3562Ba6D"
+      },
+      "balancerV2": {
+        "readOnlyProbeEnabled": true,
+        "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8"
+      },
+      "uniswapV2": {
+        "quoteProbeEnabled": true,
+        "liveFlashSwapEnabled": false,
+        "factory": "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6",
+        "router02": "0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24",
+        "feeNumerator": 997,
+        "feeDenominator": 1000
+      },
+      "runtimeCodeVerification": {
+        "status": "RUNTIME_CODE_PRESENT",
+        "blockNumber": 141656935,
+        "rpcUrl": "https://bsc-rpc.publicnode.com",
+        "contracts": {
+          "Aave V3 Pool": {
+            "address": "0x6807dc923806fE8Fd134338EABCA509979a7e0cB",
+            "runtimeCodeBytes": 1933,
+            "runtimeCodeHash": "0xa2aac688c1cbeae86c0b468a926632c775c7a40f1b5dec59948f9f1562c53e9e",
+            "hasRuntimeCode": true
+          },
+          "Aave AddressesProvider": {
+            "address": "0xff75B6da14FfbbfD355Daf7a2731456b3562Ba6D",
+            "runtimeCodeBytes": 6922,
+            "runtimeCodeHash": "0xb39e3812593cdf8c4ca47c4b46f8fa12056fb206ab746dd83f6fadfad55f7a55",
+            "hasRuntimeCode": true
+          },
+          "Balancer V2 Vault": {
+            "address": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+            "runtimeCodeBytes": 24512,
+            "runtimeCodeHash": "0x53be49a66356c543562ee05bf82b576ce4f552c50db49593d8faa3bc831a9517",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Factory": {
+            "address": "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6",
+            "runtimeCodeBytes": 13859,
+            "runtimeCodeHash": "0xbab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Router02": {
+            "address": "0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24",
+            "runtimeCodeBytes": 17891,
+            "runtimeCodeHash": "0x74c53c126a0a08226d5cd20d90f4cabf12bbe912f6ee67d80139555619b5a914",
+            "hasRuntimeCode": true
+          }
+        }
+      }
+    },
+    "137": {
+      "name": "Polygon",
+      "chainId": 137,
+      "aaveV3": {
+        "readOnlyProbeEnabled": true,
+        "pool": "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+        "addressesProvider": "0xa97684ead0e402dC232d5A977953DF7ECBaB3CDb"
+      },
+      "balancerV2": {
+        "readOnlyProbeEnabled": true,
+        "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8"
+      },
+      "uniswapV2": {
+        "quoteProbeEnabled": true,
+        "liveFlashSwapEnabled": false,
+        "factory": "0x9e5A52f57b3038F1B8EeE45F28b3C1967e22799C",
+        "router02": "0xedf6066a2b290C185783862C7F4776A2C8077AD1",
+        "feeNumerator": 997,
+        "feeDenominator": 1000
+      },
+      "runtimeCodeVerification": {
+        "status": "RUNTIME_CODE_PRESENT",
+        "blockNumber": 99738675,
+        "rpcUrl": "https://polygon-bor-rpc.publicnode.com",
+        "contracts": {
+          "Aave V3 Pool": {
+            "address": "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+            "runtimeCodeBytes": 2400,
+            "runtimeCodeHash": "0xf168c2e9e4d04292c7d5d526a9a917175a44369ab63a2f9997537acf0ffaaf2e",
+            "hasRuntimeCode": true
+          },
+          "Aave AddressesProvider": {
+            "address": "0xa97684ead0e402dC232d5A977953DF7ECBaB3CDb",
+            "runtimeCodeBytes": 9846,
+            "runtimeCodeHash": "0x1a95f317ee56e0b9aedc4f4b7abd9e546dc45c26d1d77e95bcf62b789d9a5486",
+            "hasRuntimeCode": true
+          },
+          "Balancer V2 Vault": {
+            "address": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+            "runtimeCodeBytes": 24512,
+            "runtimeCodeHash": "0x70e4262e51138406c00ad6762c7df03169f2717f5f15ea0bbe7a47ca4ab9355e",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Factory": {
+            "address": "0x9e5A52f57b3038F1B8EeE45F28b3C1967e22799C",
+            "runtimeCodeBytes": 13859,
+            "runtimeCodeHash": "0xbab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Router02": {
+            "address": "0xedf6066a2b290C185783862C7F4776A2C8077AD1",
+            "runtimeCodeBytes": 17891,
+            "runtimeCodeHash": "0x75081cf8df8a8941ca697a2f8c218c1ff8d0a0eb02de61fff93158b2f9117211",
+            "hasRuntimeCode": true
+          }
+        }
+      }
+    },
+    "8453": {
+      "name": "Base",
+      "chainId": 8453,
+      "aaveV3": {
+        "readOnlyProbeEnabled": true,
+        "pool": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+        "addressesProvider": "0xe20fCBdBfFC4Dd138cE8b2E6FBb6CB49777ad64D"
+      },
+      "balancerV2": {
+        "readOnlyProbeEnabled": true,
+        "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8"
+      },
+      "uniswapV2": {
+        "quoteProbeEnabled": true,
+        "liveFlashSwapEnabled": false,
+        "factory": "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6",
+        "router02": "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+        "feeNumerator": 997,
+        "feeDenominator": 1000
+      },
+      "runtimeCodeVerification": {
+        "status": "RUNTIME_CODE_PRESENT",
+        "blockNumber": 75615858,
+        "rpcUrl": "https://base-rpc.publicnode.com",
+        "contracts": {
+          "Aave V3 Pool": {
+            "address": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+            "runtimeCodeBytes": 1933,
+            "runtimeCodeHash": "0xffcb26fbebbe09d9b0d8baef76a1fa218989be6c279b7acf9865d8fb6e0718ce",
+            "hasRuntimeCode": true
+          },
+          "Aave AddressesProvider": {
+            "address": "0xe20fCBdBfFC4Dd138cE8b2E6FBb6CB49777ad64D",
+            "runtimeCodeBytes": 6922,
+            "runtimeCodeHash": "0xefb34c67e8737046b820be55b2ee18d57d78eca48058175a3dde822d69b4fa69",
+            "hasRuntimeCode": true
+          },
+          "Balancer V2 Vault": {
+            "address": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+            "runtimeCodeBytes": 24512,
+            "runtimeCodeHash": "0xf73f7f7f4d4fd56067273eade4d46efa681f36bfb51e1ac0ca25d24ed15c16dc",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Factory": {
+            "address": "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6",
+            "runtimeCodeBytes": 13859,
+            "runtimeCodeHash": "0xbab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Router02": {
+            "address": "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+            "runtimeCodeBytes": 17891,
+            "runtimeCodeHash": "0xec2a9bc649a4a1f23eee18c570628b28c03c665cdd7ebbdb3c46a6c4007959c1",
+            "hasRuntimeCode": true
+          }
+        }
+      }
+    },
+    "42161": {
+      "name": "Arbitrum One",
+      "chainId": 42161,
+      "aaveV3": {
+        "readOnlyProbeEnabled": true,
+        "pool": "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+        "addressesProvider": "0xa97684ead0e402dC232d5A977953DF7ECBaB3CDb"
+      },
+      "balancerV2": {
+        "readOnlyProbeEnabled": true,
+        "vault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8"
+      },
+      "uniswapV2": {
+        "quoteProbeEnabled": true,
+        "liveFlashSwapEnabled": false,
+        "factory": "0xf1D7CC64Fb4452F05c498126312eBE29f30Fbcf9",
+        "router02": "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+        "feeNumerator": 997,
+        "feeDenominator": 1000
+      },
+      "runtimeCodeVerification": {
+        "status": "RUNTIME_CODE_PRESENT",
+        "blockNumber": 536954010,
+        "rpcUrl": "https://arbitrum-one-rpc.publicnode.com",
+        "contracts": {
+          "Aave V3 Pool": {
+            "address": "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+            "runtimeCodeBytes": 2400,
+            "runtimeCodeHash": "0xf168c2e9e4d04292c7d5d526a9a917175a44369ab63a2f9997537acf0ffaaf2e",
+            "hasRuntimeCode": true
+          },
+          "Aave AddressesProvider": {
+            "address": "0xa97684ead0e402dC232d5A977953DF7ECBaB3CDb",
+            "runtimeCodeBytes": 9846,
+            "runtimeCodeHash": "0x1a95f317ee56e0b9aedc4f4b7abd9e546dc45c26d1d77e95bcf62b789d9a5486",
+            "hasRuntimeCode": true
+          },
+          "Balancer V2 Vault": {
+            "address": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+            "runtimeCodeBytes": 24512,
+            "runtimeCodeHash": "0x96f131af73d8a231741b91e266fb54e0bc8c3041954deb51652113600549093a",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Factory": {
+            "address": "0xf1D7CC64Fb4452F05c498126312eBE29f30Fbcf9",
+            "runtimeCodeBytes": 13859,
+            "runtimeCodeHash": "0xbab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0",
+            "hasRuntimeCode": true
+          },
+          "Uniswap V2 Router02": {
+            "address": "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+            "runtimeCodeBytes": 17891,
+            "runtimeCodeHash": "0xaeb21ca7ccfc03227bb0bc9daac40b771d261e04f1de56c3fd3dd34886dee730",
+            "hasRuntimeCode": true
+          }
+        }
+      }
+    }
+  }
+}
