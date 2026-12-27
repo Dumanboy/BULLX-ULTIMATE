@@ -58,6 +58,15 @@ npm run compile
 - `npm run deploy:paused` فقط از محیط محلی استفاده می‌کند. `DEPLOYER_PRIVATE_KEY` را در Termux/سیستم محلی و نه در Chat، GitHub source، APK یا Railway وارد کنید. ابتدا dry-run را بخوانید؛ فقط پس از تطبیق شبکه، آدرس دریافت سود و هزینه گس، `BULLX_CONFIRM_DEPLOY=YES` را در همان shell محلی تنظیم کنید. قرارداد صرفاً paused deploy می‌شود و lender/asset/adapter/operator را allowlist نمی‌کند.
 - اسکریپت deploy از یک شبکه در هر اجرا پشتیبانی می‌کند. هیچ آدرسی برای Executor در رجیستری ثبت نشده تا زمانی که تراکنش واقعی و runtime bytecode از RPC تأیید شود.
 
+## توسعهٔ تکمیلی V3 و طبقه‌بندی ارائه‌دهنده‌ها
+
+- قرارداد Multi-Provider مسیر مستقل `UNISWAP_V3_POOL` و callback `uniswapV3FlashCallback(fee0, fee1, data)` دارد. Pool باید از قبل به‌عنوان provider مجاز ثبت شود و دارایی وام باید دقیقاً `token0` یا `token1` آن Pool باشد.
+- `src/uniswap-v3-flash.js` کارمزد را با مخرج 1,000,000 و گردکردن رو به بالا محاسبه می‌کند. `probeUniswapV3FlashPool` مقدار `token0`، `token1`، fee، نقدینگی فعال، موجودی توکن و شماره بلاک را هم‌زمان می‌خواند؛ موجودی توکن فقط upper bound است، نه ظرفیت قطعی قابل اجرا.
+- `src/provider-catalog.js` نوع و وضعیت تمام منابع را در سطح ربات مشخص می‌کند. Aave V3، Balancer V2، Morpho Blue و lenderهای جداگانهٔ ERC-3156 مسیر callback متفاوت دارند؛ Uniswap V2/V3 نیز primitiveهای Flash Swap/Pool Flash هستند و lender عمومی ERC-3156 نیستند.
+- ERC-3156 صرفاً استاندارد است و بدون lender مشخص، آدرس معتبر، `maxFlashLoan`، `flashFee` و تست callback نباید منبع نقدینگی محسوب شود.
+- dYdX Solo در فهرست providerهای قابل اجرای BULLX پشتیبانی نمی‌شود؛ Furucombo عمومی بازنشسته شده و اجرای عمومی آن فعال نیست؛ DeFi Saver یک Recipe/Smart Wallet orchestrator است نه lender مستقل، و adapter مستقیم BULLX برای آن وجود ندارد.
+- Spark، Curve crvUSD و Aave GHO FlashMinter تا وقتی adapter/fee/chain deployment و fork-test مستقل ثبت نشده‌اند صرفاً در کاتالوگ یا منابع خواندنی باقی می‌مانند.
+
 ## چک‌لیست پیش از اجرای واقعی
 
 1. آدرس‌ها و fee هر شبکه را فقط از منابع رسمی دریافت و runtime bytecode را تأیید کنید.
