@@ -3,11 +3,10 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 COPY requirements.txt .
-# NautilusTrader's stable Linux binary wheels are published on the vendor's
-# package index; PyPI 1.231.0 itself contains only an sdist and a Windows wheel.
-RUN pip install --no-cache-dir --disable-pip-version-check uv \
- && uv pip install --system --no-cache --prerelease disallow \
-      --only-binary nautilus_trader \
+# NautilusTrader stable Linux wheels are hosted on the vendor package index.
+# Restrict binary selection for NautilusTrader so pip never attempts a Rust source build.
+RUN python -m pip install --no-cache-dir --disable-pip-version-check \
+      --verbose --only-binary=nautilus_trader \
       --extra-index-url=https://packages.nautechsystems.io/simple \
       -r requirements.txt
 COPY app.py .
