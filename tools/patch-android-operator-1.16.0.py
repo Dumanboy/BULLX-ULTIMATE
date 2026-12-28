@@ -347,7 +347,7 @@ prefs = replace_once(prefs,
     "WalletConnect hardware fallback text")
 PREFS.write_text(prefs, encoding="utf-8")
 
-BUILD = ROOT.parent / "build.gradle.kts"
+BUILD = Path("project/android/app/build.gradle.kts")
 build = BUILD.read_text(encoding="utf-8")
 reown_start = build.find('        val reownProjectId = providers.gradleProperty("REOWN_PROJECT_ID")')
 reown_end = build.find('        applicationId = "io.bullx.console"', reown_start)
@@ -365,7 +365,7 @@ for dependency in (
     build = build.replace(dependency, "")
 BUILD.write_text(build, encoding="utf-8")
 
-MANIFEST = ROOT / "src/main/AndroidManifest.xml"
+MANIFEST = Path("project/android/app/src/main/AndroidManifest.xml")
 manifest = MANIFEST.read_text(encoding="utf-8")
 q_start = manifest.find('    <queries>')
 q_end = manifest.find('    </queries>', q_start)
@@ -395,7 +395,7 @@ if LOC.exists():
     LOC.write_text(pair.sub(keep_label, loc), encoding="utf-8")
 
 # Replace the old Android source README with the 1.16.1 feature inventory.
-README = ROOT.parent / "README-FA.md"
+README = Path("project/android/README-FA.md")
 if README.exists():
     README.write_text("""# BULLX Android 1.16.1
 
