@@ -22,6 +22,9 @@ const QUERY = `query BullxRecentAlerts($input: AlertsInput) {
 }`;
 
 export async function runFortaWatcher({ task, opportunity, env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  if (String(env.FORTA_ENABLED ?? 'true').toLowerCase() === 'false') {
+    return agentResult('FORTA_WATCHER', 'DISABLED', { reason: 'Forta screening was disabled by FORTA_ENABLED=false.' });
+  }
   const apiKey = String(env.FORTA_API_KEY || '').trim();
   if (!apiKey) {
     return agentResult('FORTA_WATCHER', 'NOT_CONFIGURED', {
