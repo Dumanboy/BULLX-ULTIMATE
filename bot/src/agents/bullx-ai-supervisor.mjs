@@ -36,7 +36,15 @@ function reviewReasons(results) {
 export function superviseAgentEvidence(agentResults = {}) {
   const results = agentResults && typeof agentResults === 'object' ? agentResults : {};
   const specialists = ['HUMMINGBOT_SCOUT', 'ZEROX_QUOTE_AUDITOR', 'GOPLUS_SECURITY', 'FORTA_WATCHER', 'TENDERLY_SIMULATOR', 'MEV_GUARDIAN'];
-  const configured = specialists.filter((id) => !['NOT_CONFIGURED', 'DISABLED', 'INSUFFICIENT_TOKEN_METADATA', 'MISSING_TOKEN_ADDRESSES', 'MISSING_ADDRESSES'].includes(results[id]?.status)).length;
+  const completedStates = {
+    HUMMINGBOT_SCOUT: ['OBSERVED'],
+    ZEROX_QUOTE_AUDITOR: ['INDICATIVE_QUOTE', 'NO_LIQUIDITY'],
+    GOPLUS_SECURITY: ['ASSESSED_NO_FLAGGED_RISK', 'REVIEW', 'HIGH_RISK'],
+    FORTA_WATCHER: ['CRITICAL_ALERTS', 'HIGH_ALERTS', 'ALERTS_FOUND', 'NO_RECENT_ALERTS'],
+    TENDERLY_SIMULATOR: ['SIMULATED_SUCCESS', 'REVERTED'],
+    MEV_GUARDIAN: ['FEE_WINDOW_OBSERVED', 'ELEVATED_TIP_PRESSURE'],
+  };
+  const configured = specialists.filter((id) => completedStates[id].includes(results[id]?.status)).length;
   const critical = Boolean(
     results.GOPLUS_SECURITY?.highRisk ||
     Number(results.FORTA_WATCHER?.criticalCount || 0) > 0 ||
@@ -57,7 +65,7 @@ export function superviseAgentEvidence(agentResults = {}) {
     configuredSpecialists: configured,
     totalSpecialists: specialists.length,
     evidenceCoveragePercent: Math.round((configured / specialists.length) * 100),
-    hardRiskGate: critical ? 'BLOCK_CANDIDATE_ALERT' : 'NO_CRITICAL_FLAG_FROM_CONFIGURED_AGENTS',
+    hardRiskGate: critical ? 'BLOCK_CANDIDATE_ALERT' : configured === specialists.length ? 'NO_CRITICAL_FLAG_IN_COMPLETED_EVIDENCE' : 'INCOMPLETE_EVIDENCE_NO_CLEARANCE',
     reasons,
     executionAuthorized: false,
     note: 'The supervisor only combines evidence and requests explanatory AI commentary. It cannot change quotes, capacity, deterministic economics, or execution permission.',
