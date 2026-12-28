@@ -229,13 +229,7 @@ async function handleScanResult(task, result) {
     const intelligence = scoreOpportunityIntelligence({ opportunity, strategyDecision, capacityCheck, strategy });
     state.totalIntelligenceEvaluated += 1;
     const key = makeOpportunityKey(task.chain, opportunity);
-    const previous = alertCooldowns.get(key) || 0;
     const now = Date.now();
-    if (now - previous < ALERT_COOLDOWN_MS) continue;
-    hourlyAlerts = hourlyAlerts.filter((time) => now - time < 3_600_000);
-    if (hourlyAlerts.length >= MAX_ALERTS_PER_HOUR) continue;
-    alertCooldowns.set(key, now);
-    hourlyAlerts.push(now);
     const event = {
       id: key,
       detectedAt: new Date(now).toISOString(),
@@ -292,6 +286,16 @@ async function handleScanResult(task, result) {
       executionAuthorized: false,
     });
     log('positive_net_candidate', event);
+    // Agent evaluation is not throttled by the Telegram notification policy.
+    // The full specialist team has already run for this qualified candidate.
+    hourlyAlerts = hourlyAlerts.filter((time) => now - time < 3_600_000);
+    const previousTelegramAlert = alertCooldowns.get(key) || 0;
+    if (now - previousTelegramAlert < ALERT_COOLDOWN_MS || hourlyAlerts.length >= MAX_ALERTS_PER_HOUR) {
+      log('telegram_alert_suppressed_agent_team_already_ran', { id: event.id, chain: event.chain, pair: event.pair });
+      continue;
+    }
+    alertCooldowns.set(key, now);
+    hourlyAlerts.push(now);
     try {
       let telegramText = formatOpportunity(task.chain, opportunity, capacityCheck.provider, strategy, intelligence);
       if (agentTeam.verdict === 'REJECT') {
@@ -365,6 +369,8 @@ async function runLoop() {
 function safeStatus() {
   return {
     ...state,
+    agentExecutionPolicy: 'ON_EACH_QUALIFIED_CANDIDATE',
+    notificationRateLimitScope: 'TELEGRAM_ONLY',
     apiConfigured: Boolean(INTERNAL_SERVICE_TOKEN || (ACCESS_CODE && DEVICE_ID)),
     apiAuthMode: INTERNAL_SERVICE_TOKEN ? 'SCOPED_SERVICE_TOKEN' : (ACCESS_CODE && DEVICE_ID ? 'LICENSE' : 'MISSING'),
     telegramConfigured: Boolean(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID),
@@ -474,7 +480,12 @@ const server = http.createServer(async (req, res) => {
       }
       state.paused = url.pathname.endsWith('/pause');
       state.status = state.paused ? 'paused' : 'active';
-      sendJson(res, 200, { paused: state.paused, liveExecutionEnabled: false });
+      sendJson(res, 200, {
+        paused: state.paused,
+        liveExecutionEnabled: false,
+        agentExecutionPolicy: 'ON_EACH_QUALIFIED_CANDIDATE',
+        notificationRateLimitScope: 'TELEGRAM_ONLY',
+      });
       return;
     }
     sendJson(res, 404, { error: 'Not found' });

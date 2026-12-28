@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.15.0
+    name: Build and verify BULLX Android 1.15.1
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -421,6 +421,13 @@ jobs:
           python3 -m py_compile tools/fix-bullx-localization-import.py
           python3 tools/fix-bullx-localization-import.py
 
+      - name: Add one unified BULLX engine connection code (Android 1.15.1)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/patch-android-unified-engine-code.py
+          python3 tools/patch-android-unified-engine-code.py
+
       - name: Set up Python for MobSFScan
         uses: actions/setup-python@v5
         with:
@@ -462,7 +469,7 @@ jobs:
       - name: Retain MobSFScan results
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-MobSFScan-1.15.0
+          name: BULLX-Android-MobSFScan-1.15.1
           path: ${{ runner.temp }}/mobsfscan.sarif
           if-no-files-found: error
           retention-days: 30
@@ -470,7 +477,7 @@ jobs:
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.15.0
+          name: BULLX-Android-Source-1.15.1
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -600,7 +607,7 @@ jobs:
           APK=project/android/app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='40' versionName='1.15.0'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='41' versionName='1.15.1'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           if grep -q "application-debuggable" <<< "$BADGING"; then
@@ -610,7 +617,7 @@ jobs:
           SIGNATURE="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK")"
           grep -F "CN=BULLX Android Release" <<< "$SIGNATURE"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.15.0-universal-release.apk
+          cp "$APK" dist/BULLX-Android-v1.15.1-universal-release.apk
           printf '%s\n' "$SIGNATURE" > dist/BULLX-Android-Release-Certificate.txt
 
       - name: Generate SHA-256 checksum
@@ -619,7 +626,7 @@ jobs:
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.15.0
+          name: BULLX-Android-v1.15.1
           path: dist/*
           if-no-files-found: error
           retention-days: 90

@@ -1,7 +1,7 @@
 import { runHummingbotScout } from './hummingbot-scout.mjs';
 import { runZeroXQuoteAuditor } from './zerox-quote-auditor.mjs';
 import { runGoPlusSecurityAgent } from './goplus-security-agent.mjs';
-import { runFortaWatcher } from './forta-watcher.mjs';
+import { runRpcThreatWatcher } from './rpc-threat-watcher.mjs';
 import { runTenderlySimulator } from './tenderly-simulator.mjs';
 import { runMevGuardian } from './mev-guardian.mjs';
 import { getAgentTeamStatus, superviseAgentEvidence, formatSupervisorSummary } from './bullx-ai-supervisor.mjs';
@@ -19,7 +19,7 @@ function cacheKey(id, task, opportunity) {
     opportunity?.inputTokenAddress,
     opportunity?.outputTokenAddress,
   ].map((value) => String(value ?? '').toLowerCase()).sort();
-  if (id === 'GOPLUS_SECURITY' || id === 'FORTA_WATCHER') {
+  if (id === 'GOPLUS_SECURITY' || id === 'RPC_THREAT_WATCHER') {
     return id + '|' + [chain, ...addresses, ...[input, output].sort()].join('|');
   }
   if (id === 'MEV_GUARDIAN') return id + '|' + chain;
@@ -90,13 +90,13 @@ export async function runBullxAgentTeam({
     safely('HUMMINGBOT_SCOUT', task, opportunity, 45_000, () => runHummingbotScout(input)),
     safely('ZEROX_QUOTE_AUDITOR', task, opportunity, 20_000, () => runZeroXQuoteAuditor(input)),
     safely('GOPLUS_SECURITY', task, opportunity, 180_000, () => runGoPlusSecurityAgent(input)),
-    safely('FORTA_WATCHER', task, opportunity, 60_000, () => runFortaWatcher(input)),
+    safely('RPC_THREAT_WATCHER', task, opportunity, 60_000, () => runRpcThreatWatcher(input)),
     runTenderlySimulator(input).catch((error) => agentResult('TENDERLY_SIMULATOR', 'DEGRADED', {
       reason: safeText(error?.message || String(error), 180),
     })),
     safely('MEV_GUARDIAN', task, opportunity, 60_000, () => runMevGuardian(input)),
   ]);
-  const ids = ['HUMMINGBOT_SCOUT', 'ZEROX_QUOTE_AUDITOR', 'GOPLUS_SECURITY', 'FORTA_WATCHER', 'TENDERLY_SIMULATOR', 'MEV_GUARDIAN'];
+  const ids = ['HUMMINGBOT_SCOUT', 'ZEROX_QUOTE_AUDITOR', 'GOPLUS_SECURITY', 'RPC_THREAT_WATCHER', 'TENDERLY_SIMULATOR', 'MEV_GUARDIAN'];
   const results = Object.fromEntries(ids.map((id, index) => [id, jobs[index]]));
   const supervisor = superviseAgentEvidence(results);
   const sanitizedEvidence = compactEvidence(results);
@@ -118,7 +118,7 @@ export async function runBullxAgentTeam({
   }
 
   return Object.freeze({
-    version: '1.18.0',
+    version: '1.21.0',
     mode: 'READ_ONLY_MULTI_AGENT',
     verdict: supervisor.status,
     agents: results,

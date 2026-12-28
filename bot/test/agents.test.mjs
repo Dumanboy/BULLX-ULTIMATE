@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { runHummingbotScout } from '../src/agents/hummingbot-scout.mjs';
 import { runZeroXQuoteAuditor } from '../src/agents/zerox-quote-auditor.mjs';
 import { runGoPlusSecurityAgent } from '../src/agents/goplus-security-agent.mjs';
-import { runFortaWatcher } from '../src/agents/forta-watcher.mjs';
+import { runRpcThreatWatcher } from '../src/agents/rpc-threat-watcher.mjs';
 import { runTenderlySimulator } from '../src/agents/tenderly-simulator.mjs';
 import { runMevGuardian } from '../src/agents/mev-guardian.mjs';
 import { superviseAgentEvidence, getAgentTeamStatus } from '../src/agents/bullx-ai-supervisor.mjs';
@@ -98,11 +98,6 @@ test('GoPlus honors the explicit disable flag', async () => {
   assert.equal(result.status, 'DISABLED');
 });
 
-test('Forta honors the explicit disable flag', async () => {
-  const result = await runFortaWatcher({ task, opportunity, env: { FORTA_ENABLED: 'false' }, fetchImpl: async () => { throw new Error('must not fetch'); } });
-  assert.equal(result.status, 'DISABLED');
-});
-
 test('GoPlus marks a honeypot token as a high-risk result', async () => {
   let requestUrl = '';
   const result = await runGoPlusSecurityAgent({
@@ -156,45 +151,6 @@ test('GoPlus includes an optional access token only in the server-side Authoriza
     },
   });
   assert.equal(headers.authorization, 'Bearer server-secret');
-});
-
-test('Forta Watcher requires a subscription API key before querying paid GraphQL', async () => {
-  const result = await runFortaWatcher({ task, opportunity, env: {}, fetchImpl: async () => { throw new Error('must not fetch'); } });
-  assert.equal(result.status, 'NOT_CONFIGURED');
-});
-
-test('Forta Watcher queries GraphQL with subscription token and exact chain/address filters', async () => {
-  let captured;
-  const result = await runFortaWatcher({
-    task,
-    opportunity,
-    env: { FORTA_API_KEY: 'test-forta-key' },
-    fetchImpl: async (url, options) => {
-      captured = { url, options, body: JSON.parse(options.body) };
-      return response({ data: { alerts: {
-        alerts: [{
-          alertId: 'alert-1',
-          addresses: ['0x55d398326f99059ff775485246999027b3197955'],
-          createdAt: '2026-12-28T15:00:00Z',
-          description: 'Critical exploit alert',
-          name: 'BULLX-TEST',
-          severity: 'CRITICAL',
-          findingType: 'Exploit',
-          chainId: 56,
-          scanNodeCount: 3,
-          source: { transactionHash: '0x123', block: { number: 12345 } },
-        }],
-        pageInfo: { hasNextPage: false, totalAlerts: { value: 1, relation: 'eq' } },
-      } } });
-    },
-  });
-  assert.equal(captured.url, 'https://api.forta.network/graphql');
-  assert.equal(captured.body.variables.input.chainId, 56);
-  assert.equal(captured.body.variables.input.createdSince, 3600000);
-  assert.ok(captured.body.variables.input.addresses.includes('0x55d398326f99059ff775485246999027b3197955'));
-  assert.equal(captured.options.headers.authorization, 'Bearer test-forta-key');
-  assert.equal(result.status, 'CRITICAL_ALERTS');
-  assert.equal(result.criticalCount, 1);
 });
 
 test('Tenderly waits for a full transaction payload instead of simulating a quote as a transaction', async () => {
@@ -255,19 +211,20 @@ test('MEV Guardian uses configured BULLX public RPC fallback and reads fee histo
   assert.equal(result.executionEnabled, false);
 });
 
-test('Supervisor blocks a candidate on critical GoPlus, Forta or Tenderly evidence', () => {
+test('Supervisor blocks critical GoPlus or Tenderly evidence but only reviews RPC admin events', () => {
   const goPlus = superviseAgentEvidence({ GOPLUS_SECURITY: { status: 'HIGH_RISK', highRisk: true } });
-  const forta = superviseAgentEvidence({ FORTA_WATCHER: { status: 'CRITICAL_ALERTS', criticalCount: 1 } });
+  const rpcThreat = superviseAgentEvidence({ RPC_THREAT_WATCHER: { status: 'SECURITY_EVENTS_FOUND', highCount: 1 } });
   const tenderly = superviseAgentEvidence({ TENDERLY_SIMULATOR: { status: 'REVERTED' } });
   assert.equal(goPlus.status, 'REJECT');
-  assert.equal(forta.status, 'REJECT');
+  assert.equal(rpcThreat.status, 'REVIEW');
+  assert.equal(rpcThreat.executionAuthorized, false);
   assert.equal(tenderly.status, 'REJECT');
 });
 
 test('Supervisor does not treat an unconfigured or incomplete specialist as security clearance', () => {
   const missing = superviseAgentEvidence({
     GOPLUS_SECURITY: { status: 'ASSESSED_NO_FLAGGED_RISK' },
-    FORTA_WATCHER: { status: 'NO_RECENT_ALERTS' },
+    RPC_THREAT_WATCHER: { status: 'NO_RECENT_SECURITY_EVENTS' },
     MEV_GUARDIAN: { status: 'FEE_WINDOW_OBSERVED' },
     HUMMINGBOT_SCOUT: { status: 'NOT_CONFIGURED' },
     ZEROX_QUOTE_AUDITOR: { status: 'NOT_CONFIGURED' },
@@ -282,7 +239,7 @@ test('Supervisor reaches MONITOR_ONLY only when all six specialists return compl
     HUMMINGBOT_SCOUT: { status: 'OBSERVED' },
     ZEROX_QUOTE_AUDITOR: { status: 'INDICATIVE_QUOTE' },
     GOPLUS_SECURITY: { status: 'ASSESSED_NO_FLAGGED_RISK' },
-    FORTA_WATCHER: { status: 'NO_RECENT_ALERTS' },
+    RPC_THREAT_WATCHER: { status: 'NO_RECENT_SECURITY_EVENTS' },
     TENDERLY_SIMULATOR: { status: 'SIMULATED_SUCCESS' },
     MEV_GUARDIAN: { status: 'FEE_WINDOW_OBSERVED' },
   });
@@ -292,8 +249,8 @@ test('Supervisor reaches MONITOR_ONLY only when all six specialists return compl
   assert.equal(result.hardRiskGate, 'NO_CRITICAL_FLAG_IN_COMPLETED_EVIDENCE');
 });
 
-test('Supervisor requires review for medium Forta alerts and GoPlus review flags', () => {
-  const medium = superviseAgentEvidence({ FORTA_WATCHER: { status: 'ALERTS_FOUND', mediumCount: 1 } });
+test('Supervisor requires review for recent RPC security events and GoPlus review flags', () => {
+  const medium = superviseAgentEvidence({ RPC_THREAT_WATCHER: { status: 'SECURITY_EVENTS_FOUND', mediumCount: 1 } });
   const tokenReview = superviseAgentEvidence({ GOPLUS_SECURITY: { status: 'REVIEW' } });
   assert.equal(medium.status, 'REVIEW');
   assert.equal(tokenReview.status, 'REVIEW');
@@ -306,11 +263,15 @@ test('Agent team returns all six specialist outputs plus the seventh supervisor'
       '0x55d398326f99059ff775485246999027b3197955': { is_open_source: '1', is_honeypot: '0' },
       '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d': { is_open_source: '1', is_honeypot: '0' },
     } });
-    if (String(url).includes('forta.network')) return response({ data: { alerts: { alerts: [], pageInfo: { hasNextPage: false } } } });
-    if (String(url).includes('bsc-dataseed.binance.org')) return response({ result: {
-      baseFeePerGas: ['0x3b9aca00', '0x3b9aca00'],
-      reward: [['0x3b9aca00', '0x77359400']],
-    } });
+    if (String(url).includes('bsc-dataseed.binance.org')) {
+      const body = JSON.parse(options.body);
+      if (body.method === 'eth_blockNumber') return response({ result: '0x1000' });
+      if (body.method === 'eth_getLogs') return response({ result: [] });
+      if (body.method === 'eth_feeHistory') return response({ result: {
+        baseFeePerGas: ['0x3b9aca00', '0x3b9aca00'],
+        reward: [['0x3b9aca00', '0x77359400']],
+      } });
+    }
     throw new Error('Unexpected URL ' + url);
   };
   const result = await runBullxAgentTeam({
@@ -321,14 +282,14 @@ test('Agent team returns all six specialist outputs plus the seventh supervisor'
     includeAi: false,
   });
   assert.equal(result.mode, 'READ_ONLY_MULTI_AGENT');
-  assert.equal(result.version, '1.18.0');
+  assert.equal(result.version, '1.21.0');
   assert.equal(result.executionAuthorized, false);
   assert.equal(result.verdict, 'REVIEW');
   for (const id of [
     'HUMMINGBOT_SCOUT',
     'ZEROX_QUOTE_AUDITOR',
     'GOPLUS_SECURITY',
-    'FORTA_WATCHER',
+    'RPC_THREAT_WATCHER',
     'TENDERLY_SIMULATOR',
     'MEV_GUARDIAN',
   ]) assert.ok(result.agents[id], id + ' is present');
@@ -340,7 +301,7 @@ test('Agent team status lists exactly seven named agents', () => {
   assert.equal(status.length, 7);
   assert.ok(status.some((row) => row.id === 'BULLX_AI_SUPERVISOR'));
   assert.ok(status.some((row) => row.id === 'GOPLUS_SECURITY' && row.status === 'READY_PUBLIC_API'));
-  assert.ok(status.some((row) => row.id === 'FORTA_WATCHER' && row.status === 'NOT_CONFIGURED'));
+  assert.ok(status.some((row) => row.id === 'RPC_THREAT_WATCHER' && row.status === 'READY_PUBLIC_RPC_FALLBACK'));
 });
 
 test('BULLX AI fallback receives only sanitized agent evidence and the deterministic verdict', async () => {
