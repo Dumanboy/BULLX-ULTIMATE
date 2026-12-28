@@ -12,9 +12,19 @@ const cache = new Map();
 const CACHE_LIMIT = 500;
 
 function cacheKey(id, task, opportunity) {
-  const tokens = [task?.chain, task?.tokenIn, task?.tokenOut, task?.amount, opportunity?.inputTokenAddress, opportunity?.outputTokenAddress]
-    .map((value) => String(value ?? '')).join('|').toLowerCase();
-  return id + '|' + tokens;
+  const chain = String(task?.chain ?? opportunity?.chain ?? opportunity?.chainId ?? '').toLowerCase();
+  const input = String(task?.tokenIn ?? opportunity?.inputToken ?? '').toLowerCase();
+  const output = String(task?.tokenOut ?? opportunity?.outputToken ?? '').toLowerCase();
+  const addresses = [
+    opportunity?.inputTokenAddress,
+    opportunity?.outputTokenAddress,
+  ].map((value) => String(value ?? '').toLowerCase()).sort();
+  if (id === 'GOPLUS_SECURITY' || id === 'FORTA_WATCHER') {
+    return id + '|' + [chain, ...addresses, ...[input, output].sort()].join('|');
+  }
+  if (id === 'MEV_GUARDIAN') return id + '|' + chain;
+  if (id === 'HUMMINGBOT_SCOUT') return id + '|' + [chain, ...[input, output].sort()].join('|');
+  return id + '|' + [chain, input, output, String(task?.amount ?? opportunity?.inputAmount ?? '')].join('|');
 }
 
 async function cachedRun(id, task, opportunity, ttlMs, fn) {
@@ -77,14 +87,14 @@ export async function runBullxAgentTeam({
 } = {}) {
   const input = { task, opportunity, env, fetchImpl };
   const jobs = await Promise.all([
-    safely('HUMMINGBOT_SCOUT', task, opportunity, 12_000, () => runHummingbotScout(input)),
+    safely('HUMMINGBOT_SCOUT', task, opportunity, 45_000, () => runHummingbotScout(input)),
     safely('ZEROX_QUOTE_AUDITOR', task, opportunity, 20_000, () => runZeroXQuoteAuditor(input)),
     safely('GOPLUS_SECURITY', task, opportunity, 180_000, () => runGoPlusSecurityAgent(input)),
     safely('FORTA_WATCHER', task, opportunity, 60_000, () => runFortaWatcher(input)),
     runTenderlySimulator(input).catch((error) => agentResult('TENDERLY_SIMULATOR', 'DEGRADED', {
       reason: safeText(error?.message || String(error), 180),
     })),
-    safely('MEV_GUARDIAN', task, opportunity, 10_000, () => runMevGuardian(input)),
+    safely('MEV_GUARDIAN', task, opportunity, 60_000, () => runMevGuardian(input)),
   ]);
   const ids = ['HUMMINGBOT_SCOUT', 'ZEROX_QUOTE_AUDITOR', 'GOPLUS_SECURITY', 'FORTA_WATCHER', 'TENDERLY_SIMULATOR', 'MEV_GUARDIAN'];
   const results = Object.fromEntries(ids.map((id, index) => [id, jobs[index]]));
@@ -114,7 +124,10 @@ export async function runBullxAgentTeam({
     agents: results,
     supervisor: {
       ...supervisor,
-      summary: aiReview?.answer || formatSupervisorSummary(supervisor, results),
+      summary: [
+        formatSupervisorSummary(supervisor, results),
+        ...(aiReview?.answer ? ['تحلیل تکمیلی هوش مصنوعی: ' + safeText(aiReview.answer, 1_100)] : []),
+      ].join('\\n\\n'),
       aiProvider: aiReview?.provider || 'DETERMINISTIC_ONLY',
       aiModel: aiReview?.model || null,
     },
