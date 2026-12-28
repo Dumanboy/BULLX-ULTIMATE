@@ -56,6 +56,18 @@
 | New-pool radar | خاموش | ایندکسر رویداد Factory و کنترل honeypot/sell-test متصل نیست |
 | Historical replay | فعال روی نمونه‌های ذخیره‌شده | بازپخش Quote است؛ Fill یا P/L تحقق‌یافته نیست |
 
+## رجیستری یکپارچهٔ ارائه‌دهندگان
+
+رجیستری `flashloan/src/provider-catalog.js` منبع مرجع برای نوع پروتکل، callback، read API، گروه endpoint، معنای ظرفیت و وضعیت deployment/audit است. Cloud Monitor آن را از `bot/src/flashloan-provider-status.mjs` مصرف می‌کند. API جدید `GET /providers` و پاسخ‌های `/status` و `/integrations` همین رجیستری را نمایش می‌دهند.
+
+منابع Worker که به‌صورت read-only در حال probe هستند:
+- Aave V3 از endpoint مستقیم `/api/flash-loans/liquidity`.
+- Morpho Blue و DODO V2 در گروه `core`.
+- SparkLend (Ethereum)، Balancer V2، Curve crvUSD و Aave GHO FlashMinter در گروه `lending`.
+- Uniswap V3 / PancakeSwap V3 pool flash در گروه `dex`.
+
+این لیست، catalog است و با snapshot ظرفیت زنده یکی نیست. برای تصمیم‌گیری باید همان asset و chain در endpoint مالی تازه‌سازی شوند. ERC-3156 صرفاً استاندارد است و هر lender باید جداگانه ثبت و probe شود. ظرفیت Singleton Morpho و موجودی Vault/Pool upper bound هستند و نباید به‌عنوان سقف وام قطعی نمایش داده شوند.
+
 ## ظرفیت فلش‌لون و وضعیت Finance
 
 Worker مالی موجود فقط Aave V3 و Morpho Blue را به‌صورت read-only می‌خواند. کدهای Balancer V2، EIP-3156 و V2 Flash Swap در ماژول flashloan موجودند اما هنوز به API زنده، اسکنر ابری یا صفحه Finance وصل نشده‌اند. برای تأیید ظرفیت باید adapter زنده، chain/address/fee و fork test اضافه شود. Flashbots وام‌دهنده نیست؛ در این نسخه هیچ bundle یا تراکنشی ارسال نمی‌شود.
@@ -67,6 +79,7 @@ Worker مالی موجود فقط Aave V3 و Morpho Blue را به‌صورت re
 - GET /analytics?limit=5000: گزارش replay و calibration؛ نیازمند همان توکن.
 - GET /strategies: رجیستری راهبردها و وضعیت واقعی؛ اطلاعات حساس ندارد.
 - GET /integrations: وضعیت adapter مخزن NadirAliOfficial و حالت اتصال Quote-only؛ اطلاعات حساس ندارد.
+- GET /providers: رجیستری یکپارچهٔ کلاس‌های Flash Loan/Flash Swap، read API/group و وضعیت unsupported/source-only؛ فقط‌خوانی و بدون اسرار.
 - POST /control/pause و /control/resume: نیازمند توکن کنترل.
 
 ## متغیرهای محیطی
