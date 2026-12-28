@@ -74,7 +74,7 @@ export async function runTenderlySimulator({ task, opportunity, env = process.en
             from: tx.from,
             to: tx.to,
             input: tx.data,
-            gas: Number.parseInt(tx.gas, 16) || 0,
+            gas: tx.gas ? (/^0x/i.test(tx.gas) ? Number.parseInt(tx.gas, 16) : Number(tx.gas)) : 0,
             gas_price: tx.gasPrice ? String(tx.gasPrice) : undefined,
             value: tx.value,
             simulation_type: 'quick',
