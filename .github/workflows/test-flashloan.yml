@@ -50,6 +50,12 @@ jobs:
           if (config.liveExecutionEnabled !== false || config.mode !== 'observe') {
             throw new Error('Example provider configuration must stay observe-only');
           }
+          if (config.strategies?.v2FlashSwap?.enabled !== false) {
+            throw new Error('V2 flash-swap strategy must stay disabled by default');
+          }
+          if (config.strategies?.flashbots?.enabled !== false || config.strategies?.flashbots?.submissionEnabled !== false) {
+            throw new Error('Flashbots sending must stay disabled by default');
+          }
           for (const [chainId, chain] of Object.entries(config.chains)) {
             for (const [name, provider] of Object.entries(chain.providers)) {
               if (provider && typeof provider === 'object' && 'enabled' in provider && provider.enabled !== false) {

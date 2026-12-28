@@ -1,0 +1,1 @@
+Rebuild trigger after adding the Compose fillMaxSize import in the localization screen patch step.
