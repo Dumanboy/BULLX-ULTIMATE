@@ -167,3 +167,8 @@ BULLX فقط GETهای مستندشده/health را صدا می‌زند. Condor
 در Android فقط همان کد فعال‌سازی/مجوز BULLX وارد می‌شود؛ کد جداگانه‌ای برای هر موتور لازم نیست. برنامه پس از تأیید مجوز، همان کد و شناسه نصب را به Cloudflare Worker می‌دهد. Worker کد را با D1 و اتصال دستگاه اعتبارسنجی می‌کند و سپس وضعیت شش موتور را از مسیر `GET /api/engine-integrations` دریافت می‌کند.
 
 کلیدهای خارجی موتورهای معاملاتی همچنان باید در Railway → Service → Variables/Secrets ذخیره شوند. کد مجوز BULLX جایگزین API Keyهای Hummingbot/Freqtrade یا URL سرویس‌های Condor/OctoBot/Nautilus/CCXT نیست؛ فقط درگاه واحد و مجاز داخل اپ را فراهم می‌کند. مستند کامل: `docs/BULLX_UNIFIED_ENGINE_CONNECTION_FA.md`.
+
+
+## اجرای عامل‌ها با دکمه Start اندروید
+
+سرویس Smart Bot در اپ با Start درخواست‌های /api/scan را ارسال می‌کند. Cloudflare Worker پس از هر اسکن فقط بهترین فرصت دارای positiveNet=true و profitability=ESTIMATED_NET_PROFIT را به endpoint داخلی POST /analyze در Railway می‌فرستد. این endpoint با Secret مشترک داخلی احراز هویت می‌شود و شش متخصص + Supervisor را اجرا می‌کند. توکن سرور در APK قرار نمی‌گیرد. راهنمای کامل در docs/BULLX_ANDROID_START_AGENT_BRIDGE_FA.md قرار دارد.
