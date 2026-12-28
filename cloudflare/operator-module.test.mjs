@@ -29,5 +29,5 @@ test('malformed plans fail closed', () => {
 test('system prompt refuses arbitrary shell and unsupported financial execution', () => {
   const prompt = buildOperatorSystemPrompt();
   assert.match(prompt, /Never emit shell commands/);
-  assert.match(prompt, /unsupported action/i);
+  assert.match(prompt, /unavailable action/i);
 });
