@@ -14,7 +14,7 @@ export function getAgentTeamStatus(env = process.env) {
     { id: 'GOPLUS_SECURITY', name: 'GoPlus Security', status: goplus ? 'READY_PUBLIC_API' : 'DISABLED', mode: 'TOKEN_RISK_SCREENING' },
     { id: 'FORTA_WATCHER', name: 'Forta Watcher', status: forta ? 'CONFIGURED' : 'NOT_CONFIGURED', mode: 'RECENT_ONCHAIN_ALERTS' },
     { id: 'TENDERLY_SIMULATOR', name: 'Tenderly Simulator', status: tenderly ? 'CONFIGURED' : 'NOT_CONFIGURED', mode: 'SIMULATION_ONLY' },
-    { id: 'MEV_GUARDIAN', name: 'MEV Guardian', status: mev ? 'CONFIGURED' : 'NOT_CONFIGURED', mode: 'PUBLIC_GAS_AND_ME V_ANALYSIS'.replace(' ', '') },
+    { id: 'MEV_GUARDIAN', name: 'MEV Guardian', status: mev ? 'CONFIGURED' : 'NOT_CONFIGURED', mode: 'PUBLIC_GAS_AND_MEV_ANALYSIS' },
     { id: 'BULLX_AI_SUPERVISOR', name: 'BULLX AI Supervisor', status: 'READY_VIA_BULLX_AI_GATEWAY', mode: 'DETERMINISTIC_ORCHESTRATION_PLUS_AI_COMMENTARY' },
   ];
 }
@@ -26,7 +26,7 @@ function reviewReasons(results) {
   if (results.FORTA_WATCHER?.highCount > 0) reasons.push('Forta reported high-severity on-chain alerts.');
   if (results.TENDERLY_SIMULATOR?.status === 'REVERTED') reasons.push('Tenderly simulation reverted.');
   for (const [id, result] of Object.entries(results)) {
-    if (['NOT_CONFIGURED', 'DEGRADED', 'MISSING_TOKEN_ADDRESSES', 'MISSING_ADDRESSES', 'INSUFFICIENT_TOKEN_METADATA', 'AWAITING_EXECUTION_PAYLOAD', 'NO_PAIR_TICKER', 'NO_RECENT_ALERTS', 'NO_LIQUIDITY', 'INCOMPLETE_COVERAGE'].includes(result?.status)) {
+    if (['NOT_CONFIGURED', 'DEGRADED', 'MISSING_TOKEN_ADDRESSES', 'MISSING_ADDRESSES', 'INSUFFICIENT_TOKEN_METADATA', 'AWAITING_EXECUTION_PAYLOAD', 'NO_PAIR_TICKER', 'NO_LIQUIDITY', 'INCOMPLETE_COVERAGE', 'NO_SECURITY_RESULT'].includes(result?.status)) {
       reasons.push(id + ': ' + (result?.reason || result?.status || 'evidence incomplete'));
     }
   }
@@ -45,9 +45,11 @@ export function superviseAgentEvidence(agentResults = {}) {
   const high = Number(results.FORTA_WATCHER?.highCount || 0) > 0 ||
     ['HIGH_RISK', 'ELEVATED_TIP_PRESSURE'].includes(results.GOPLUS_SECURITY?.status) ||
     results.MEV_GUARDIAN?.elevatedTipPressure === true;
+  const incompleteStatuses = new Set(['NOT_CONFIGURED', 'DEGRADED', 'MISSING_TOKEN_ADDRESSES', 'MISSING_ADDRESSES', 'INSUFFICIENT_TOKEN_METADATA', 'AWAITING_EXECUTION_PAYLOAD', 'NO_PAIR_TICKER', 'NO_LIQUIDITY', 'INCOMPLETE_COVERAGE', 'NO_SECURITY_RESULT']);
+  const incomplete = specialists.some((id) => incompleteStatuses.has(results[id]?.status));
   const reasons = reviewReasons(results);
   const verdict = critical ? 'REJECT'
-    : high || configured < specialists.length ? 'REVIEW'
+    : high || configured < specialists.length || incomplete ? 'REVIEW'
       : 'MONITOR_ONLY';
   return agentResult('BULLX_AI_SUPERVISOR', verdict, {
     configuredSpecialists: configured,
