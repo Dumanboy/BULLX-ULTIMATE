@@ -14,7 +14,6 @@ import { classifyManuelFlashArb, manuelFlashArbStatus } from './manuel-flash-arb
 import { flashloanProviderStatus } from './flashloan-provider-status.mjs';
 const require = createRequire(import.meta.url);
 const { enqueueWorkerTask, getWorkerTask, listWorkerTasks, processWorkerQueue, workerCapabilities } = require('./task-worker.cjs');
-import { flashloanProviderStatus } from './flashloan-provider-status.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
