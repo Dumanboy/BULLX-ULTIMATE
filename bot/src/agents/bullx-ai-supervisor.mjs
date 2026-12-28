@@ -7,7 +7,7 @@ export function getAgentTeamStatus(env = process.env) {
   const forta = String(env.FORTA_ENABLED ?? 'true').toLowerCase() !== 'false';
   const tenderly = Boolean(env.TENDERLY_NODE_RPC_URL ||
     (env.TENDERLY_ACCOUNT_SLUG && env.TENDERLY_PROJECT_SLUG && env.TENDERLY_ACCESS_KEY));
-  const mev = Boolean(env.MEV_RPC_URL || Object.keys(env).some((key) => key.startsWith('MEV_RPC_URL_') && env[key]) || true);
+  const mev = true; // BULLX supports a public RPC fallback for each configured EVM chain.
   return [
     { id: 'HUMMINGBOT_SCOUT', name: 'Hummingbot Scout', status: hummingbot ? 'CONFIGURED' : 'NOT_CONFIGURED', mode: 'READ_ONLY_MARKET_DATA' },
     { id: 'ZEROX_QUOTE_AUDITOR', name: '0x Quote Auditor', status: zeroX ? 'CONFIGURED' : 'NOT_CONFIGURED', mode: 'INDICATIVE_PRICE_ONLY' },
@@ -43,9 +43,11 @@ export function superviseAgentEvidence(agentResults = {}) {
     results.TENDERLY_SIMULATOR?.status === 'REVERTED',
   );
   const high = Number(results.FORTA_WATCHER?.highCount || 0) > 0 ||
-    ['HIGH_RISK', 'ELEVATED_TIP_PRESSURE'].includes(results.GOPLUS_SECURITY?.status) ||
+    Number(results.FORTA_WATCHER?.mediumCount || 0) > 0 ||
+    ['HIGH_RISK', 'REVIEW', 'ELEVATED_TIP_PRESSURE'].includes(results.GOPLUS_SECURITY?.status) ||
+    results.ZEROX_QUOTE_AUDITOR?.simulationIncomplete === true ||
     results.MEV_GUARDIAN?.elevatedTipPressure === true;
-  const incompleteStatuses = new Set(['NOT_CONFIGURED', 'DEGRADED', 'MISSING_TOKEN_ADDRESSES', 'MISSING_ADDRESSES', 'INSUFFICIENT_TOKEN_METADATA', 'AWAITING_EXECUTION_PAYLOAD', 'NO_PAIR_TICKER', 'NO_LIQUIDITY', 'INCOMPLETE_COVERAGE', 'NO_SECURITY_RESULT']);
+  const incompleteStatuses = new Set(['NOT_CONFIGURED', 'DEGRADED', 'MISSING_TOKEN_ADDRESSES', 'MISSING_ADDRESSES', 'INSUFFICIENT_TOKEN_METADATA', 'AWAITING_EXECUTION_PAYLOAD', 'NO_PAIR_TICKER', 'NO_LIQUIDITY', 'INCOMPLETE_COVERAGE', 'NO_SECURITY_RESULT', 'SIMULATION_RESULT_UNCLEAR']);
   const incomplete = specialists.some((id) => incompleteStatuses.has(results[id]?.status));
   const reasons = reviewReasons(results);
   const verdict = critical ? 'REJECT'
