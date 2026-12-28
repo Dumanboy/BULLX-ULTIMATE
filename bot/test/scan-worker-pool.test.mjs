@@ -146,3 +146,32 @@ test('stable successful scans gradually restore concurrency after a provider coo
   assert.ok(pool.getStats().providerThrottleEvents >= 1);
   assert.equal(lastConcurrency, 12);
 });
+
+test('concurrent provider throttle failures only halve the pool once per cooldown window', async () => {
+  let cursor = 0;
+  const pool = createScanWorkerPool({
+    concurrency: 12,
+    maxConcurrency: 24,
+    minConcurrency: 2,
+    intervalMs: 0,
+    idlePollMs: 1,
+    backoffMs: 80,
+    getNextTask: () => ({ id: cursor++ }),
+    executeTask: async () => {
+      await sleep(5);
+      const error = new Error('upstream temporarily unavailable');
+      error.status = 503;
+      throw error;
+    },
+  });
+  const done = pool.start();
+  for (let attempt = 0; attempt < 100 && pool.getStats().providerThrottleEvents < 12; attempt += 1) {
+    await sleep(2);
+  }
+  const stats = pool.getStats();
+  pool.stop();
+  await done;
+
+  assert.equal(stats.providerThrottleEvents, 12);
+  assert.equal(stats.activeWorkerLimit, 6, 'concurrent failures must not cascade from 12 to the minimum');
+});

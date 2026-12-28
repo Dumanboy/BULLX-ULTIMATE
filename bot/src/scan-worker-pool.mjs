@@ -143,6 +143,17 @@ export function createScanWorkerPool({
     try { onConcurrencyChange({ previous, current: normalized, maxWorkers, reason }); } catch {}
   }
 
+  // Count every throttle, but treat concurrent 429/503 responses as one backpressure wave.
+  // Only the first error per cooldown window halves concurrency; later errors extend cooldown.
+  function applyBackpressure(error, reason) {
+    totalThrottled += 1;
+    const now = Date.now();
+    if (now >= cooldownUntil) {
+      setConcurrency(Math.floor(desiredWorkers / 2), reason);
+    }
+    cooldownUntil = Math.max(cooldownUntil, now + retryDelay(error, backoffMs));
+  }
+
   async function runWorker(workerId) {
     while (!stopped) {
       if (workerId >= desiredWorkers) {
@@ -163,11 +174,7 @@ export function createScanWorkerPool({
         totalFailed += 1;
         stableSuccesses = 0;
         try { onTaskError(error, null, workerId); } catch {}
-        if (isProviderBackpressure(error)) {
-          totalThrottled += 1;
-          setConcurrency(Math.floor(desiredWorkers / 2), 'TASK_LEASE_BACKPRESSURE');
-          cooldownUntil = Math.max(cooldownUntil, Date.now() + retryDelay(error, backoffMs));
-        }
+        if (isProviderBackpressure(error)) applyBackpressure(error, 'TASK_LEASE_BACKPRESSURE');
         await sleepFn(idlePollMs);
         continue;
       }
@@ -192,11 +199,7 @@ export function createScanWorkerPool({
         totalFailed += 1;
         stableSuccesses = 0;
         try { onTaskError(error, claim, workerId); } catch {}
-        if (isProviderBackpressure(error)) {
-          totalThrottled += 1;
-          setConcurrency(Math.floor(desiredWorkers / 2), 'PROVIDER_BACKPRESSURE');
-          cooldownUntil = Math.max(cooldownUntil, Date.now() + retryDelay(error, backoffMs));
-        }
+        if (isProviderBackpressure(error)) applyBackpressure(error, 'PROVIDER_BACKPRESSURE');
       } finally {
         active.delete(workerId);
         try { releaseTask(claim, workerId); } catch {}
