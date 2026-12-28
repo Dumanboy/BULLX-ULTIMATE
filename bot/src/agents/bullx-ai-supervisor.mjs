@@ -4,7 +4,7 @@ export function getAgentTeamStatus(env = process.env) {
   const hummingbot = Boolean(env.HUMMINGBOT_API_URL && env.HUMMINGBOT_API_USER && env.HUMMINGBOT_API_PASS);
   const zeroX = Boolean(env.ZEROX_API_KEY);
   const goplus = String(env.GOPLUS_ENABLED ?? 'true').toLowerCase() !== 'false';
-  const forta = String(env.FORTA_ENABLED ?? 'true').toLowerCase() !== 'false';
+  const forta = String(env.FORTA_ENABLED ?? 'true').toLowerCase() !== 'false' && Boolean(env.FORTA_API_KEY);
   const tenderly = Boolean(env.TENDERLY_NODE_RPC_URL ||
     (env.TENDERLY_ACCOUNT_SLUG && env.TENDERLY_PROJECT_SLUG && env.TENDERLY_ACCESS_KEY));
   const mev = true; // BULLX supports a public RPC fallback for each configured EVM chain.
@@ -12,7 +12,7 @@ export function getAgentTeamStatus(env = process.env) {
     { id: 'HUMMINGBOT_SCOUT', name: 'Hummingbot Scout', status: hummingbot ? 'CONFIGURED' : 'NOT_CONFIGURED', mode: 'READ_ONLY_MARKET_DATA' },
     { id: 'ZEROX_QUOTE_AUDITOR', name: '0x Quote Auditor', status: zeroX ? 'CONFIGURED' : 'NOT_CONFIGURED', mode: 'INDICATIVE_PRICE_ONLY' },
     { id: 'GOPLUS_SECURITY', name: 'GoPlus Security', status: goplus ? 'READY_PUBLIC_API' : 'DISABLED', mode: 'TOKEN_RISK_SCREENING' },
-    { id: 'FORTA_WATCHER', name: 'Forta Watcher', status: forta ? 'READY_PUBLIC_GRAPHQL' : 'DISABLED', mode: 'RECENT_ONCHAIN_ALERTS' },
+    { id: 'FORTA_WATCHER', name: 'Forta Watcher', status: forta ? 'CONFIGURED' : (String(env.FORTA_ENABLED ?? 'true').toLowerCase() === 'false' ? 'DISABLED' : 'NOT_CONFIGURED'), mode: 'RECENT_ONCHAIN_ALERTS' },
     { id: 'TENDERLY_SIMULATOR', name: 'Tenderly Simulator', status: tenderly ? 'CONFIGURED' : 'NOT_CONFIGURED', mode: 'SIMULATION_ONLY' },
     { id: 'MEV_GUARDIAN', name: 'MEV Guardian', status: mev ? 'READY_PUBLIC_RPC_FALLBACK' : 'NOT_CONFIGURED', mode: 'PUBLIC_GAS_AND_MEV_ANALYSIS' },
     { id: 'BULLX_AI_SUPERVISOR', name: 'BULLX AI Supervisor', status: 'READY_VIA_BULLX_AI_GATEWAY', mode: 'DETERMINISTIC_ORCHESTRATION_PLUS_AI_COMMENTARY' },
