@@ -16,7 +16,7 @@ const PROVIDER_CATALOG = Object.freeze([
     executorSource: 'IMPLEMENTED',
     capacityProbe: 'LIVE_AAVE_RESERVE_READ',
     runtimeReadApi: '/api/flash-loans/liquidity',
-    runtimeReadGroup: 'core',
+    runtimeReadGroup: null,
     capacitySemantics: 'Aave reserve liquidity and flash-loan eligibility from on-chain reserve reads',
     executionStatus: 'DEPLOYMENT_AND_AUDIT_REQUIRED',
   },
@@ -126,6 +126,7 @@ const PROVIDER_CATALOG = Object.freeze([
     runtimeReadApi: '/api/flash-loans/providers',
     runtimeReadGroup: 'lending',
     capacitySemantics: 'A standard, not a global lender registry; each lender address and token must be registered and probed',
+    mode: 'REGISTERED_LENDERS_READ_ONLY',
     executionStatus: 'LENDER_REGISTRATION_AND_DEPLOYMENT_REQUIRED',
   },
   {
@@ -162,6 +163,7 @@ const PROVIDER_CATALOG = Object.freeze([
     runtimeReadApi: null,
     runtimeReadGroup: null,
     capacitySemantics: 'Smart-wallet recipe orchestrator; capacity belongs to underlying protocols',
+    mode: 'ORCHESTRATOR_NO_DIRECT_ADAPTER',
     executionStatus: 'SEPARATE_SMART_WALLET_RECIPE_INTEGRATION_REQUIRED',
     sourceProtocols: ['AAVE_V3', 'BALANCER_V2', 'MORPHO_BLUE', 'MAKER', 'SPARK', 'CURVE_CRVUSD'],
   },
@@ -172,13 +174,13 @@ function getProviderCatalog() {
     ...provider,
     sourceProtocols: provider.sourceProtocols ? [...provider.sourceProtocols] : undefined,
     liveExecutionEnabled: false,
-    mode: provider.executorSource === 'NOT_SUPPORTED'
+    mode: provider.mode || (provider.executorSource === 'NOT_SUPPORTED'
       ? 'UNSUPPORTED'
       : provider.capacityProbe === 'NOT_SUPPORTED'
         ? 'SOURCE_ONLY'
         : provider.runtimeReadApi
           ? 'READ_ONLY_API_AVAILABLE'
-          : 'SOURCE_ONLY',
+          : 'SOURCE_ONLY'),
   }));
 }
 
