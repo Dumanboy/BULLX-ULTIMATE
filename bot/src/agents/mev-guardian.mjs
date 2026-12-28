@@ -14,11 +14,11 @@ export async function runMevGuardian({ task, opportunity, env = process.env, fet
   const chainId = chainIdFor(task?.chain ?? opportunity?.chain ?? opportunity?.chainId);
   const chainName = String(task?.chain ?? opportunity?.chain ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '_');
   const rpcUrl = String(env['MEV_RPC_URL_' + chainName] || env.MEV_RPC_URL || defaultRpcUrlFor(task?.chain ?? opportunity?.chain ?? opportunity?.chainId) || '').trim();
-  const relayConfigured = Boolean(env.FLASHBOTS_RELAY_URL || chainId === 1);
+  const relayEndpointKnown = Boolean(env.FLASHBOTS_RELAY_URL || chainId === 1);
   if (!rpcUrl) {
     return agentResult('MEV_GUARDIAN', 'NOT_CONFIGURED', {
       chainId,
-      relayConfigured,
+      relayEndpointKnown,
       relaySimulation: 'NOT_RUN_SIGNED_BUNDLE_REQUIRED',
       reason: 'No public or configured EVM RPC URL is available for this chain.',
       executionEnabled: false,
@@ -53,7 +53,7 @@ export async function runMevGuardian({ task, opportunity, env = process.env, fet
       p90TipGwei,
       quotedGasPriceGwei,
       elevatedTipPressure: pressure,
-      relayConfigured,
+      relayEndpointKnown,
       relaySimulation: 'NOT_RUN_SIGNED_BUNDLE_REQUIRED',
       note: 'Only public fee conditions were sampled. Flashbots eth_callBundle requires an externally signed bundle and relay authentication; no bundle was sent or simulated here.',
       executionEnabled: false,
