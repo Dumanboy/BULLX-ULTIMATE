@@ -48,7 +48,7 @@ export function scoreOpportunityIntelligence({ opportunity, strategyDecision, ca
     inputIntegrity: amountEvidence ? 15 : 0,
     costModelEvidence: costEvidence ? 15 : 0,
   };
-  const score = Math.round(Object.values(components).reduce((sum, value) => sum + value, 0));
+  const score = Math.min(100, Math.round(Object.values(components).reduce((sum, value) => sum + value, 0)));
   const tier = score >= 90 ? 'A+' : score >= 80 ? 'A' : score >= 65 ? 'B' : score >= 50 ? 'C' : 'D';
   const reasons = [];
   if (!costEvidence) reasons.push('Positive estimated net profit and complete cost fields are not confirmed.');
