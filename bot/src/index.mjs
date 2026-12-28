@@ -13,6 +13,7 @@ import { bullxAgentTeamStatus, runBullxAgentTeam } from './agents/agent-team.mjs
 import { scoreOpportunityIntelligence } from './opportunity-intelligence.mjs';
 import { buildWorkerApiHeaders } from './worker-auth.mjs';
 import { flashloanProviderStatus } from './flashloan-provider-status.mjs';
+import { probeTradingEngineIntegrations, tradingEngineConfigStatus, tradingEngineSummary } from './engine-integrations.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
@@ -384,6 +385,7 @@ function safeStatus() {
     integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)],
     flashLoanProviders: flashloanProviderStatus(),
     agentTeam: bullxAgentTeamStatus(process.env),
+    tradingEngines: tradingEngineConfigStatus(process.env),
     manuelFlashArb: manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED),
   };
 }
@@ -408,7 +410,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
-      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
+      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, configuredEngineCount: tradingEngineConfigStatus(process.env).filter((row) => row.configured).length, engineCount: tradingEngineConfigStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
       return;
     }
     if (req.method === 'GET' && (url.pathname === '/status' || url.pathname === '/analytics')) {
@@ -431,7 +433,13 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (req.method === 'GET' && url.pathname === '/integrations') {
-      sendJson(res, 200, { mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)], flashLoanProviders: flashloanProviderStatus(), agentTeam: bullxAgentTeamStatus(process.env), liveExecutionEnabled: false });
+      const tradingEngines = await probeTradingEngineIntegrations(process.env);
+      sendJson(res, 200, { mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)], flashLoanProviders: flashloanProviderStatus(), agentTeam: bullxAgentTeamStatus(process.env), tradingEngines, tradingEngineSummary: tradingEngineSummary(tradingEngines), liveExecutionEnabled: false });
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/engines') {
+      const engines = await probeTradingEngineIntegrations(process.env);
+      sendJson(res, 200, { mode: 'READ_ONLY_EXTERNAL_ENGINE_DISCOVERY', ...tradingEngineSummary(engines), engines });
       return;
     }
     if (req.method === 'GET' && url.pathname === '/agents') {
