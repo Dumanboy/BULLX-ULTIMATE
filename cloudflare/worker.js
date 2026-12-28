@@ -1107,7 +1107,7 @@ const botServiceAllowed=Boolean(env.BOT_INTERNAL_SERVICE_TOKEN&&botServiceToken&
  equalSecret(botServiceToken,env.BOT_INTERNAL_SERVICE_TOKEN));
 const access=(botServiceAllowed||providerCodeCheckAllowed)?{ok:true,license:{plan:'read-only-ops'}}:await authorizeLicense(req,env);
 if(!access.ok)return json({error:access.error},access.status);
-const operatorResponse=await handleOperatorRequest(req,env,p,access,{C,MODEL,FALLBACK_MODEL,aiContentText,extractAiText,rpc,scan,getFlashLoanLiquidity,getAdditionalFlashLoanProviders});if(operatorResponse)return operatorResponse;
+const operatorResponse=await handleOperatorRequest(req,env,p,access,{C,MODEL,FALLBACK_MODEL,aiContentText,extractAiText,rpc,scan,getFlashLoanLiquidity,getAdditionalFlashLoanProviders,body});if(operatorResponse)return operatorResponse;
 
 if(req.method==='GET'&&p==='/api/internal/provider-code-check'){
  if(!providerCodeCheckAllowed)return json({error:'Provider code-check token required'},403);
