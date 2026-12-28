@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -10,6 +11,9 @@ import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } fr
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
 import { buildAstraTelegramBrief } from './ai-brief.mjs';
 import { classifyManuelFlashArb, manuelFlashArbStatus } from './manuel-flash-arb.mjs';
+import { flashloanProviderStatus } from './flashloan-provider-status.mjs';
+const require = createRequire(import.meta.url);
+const { enqueueWorkerTask, getWorkerTask, listWorkerTasks, processWorkerQueue, workerCapabilities } = require('./task-worker.cjs');
 import { flashloanProviderStatus } from './flashloan-provider-status.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
@@ -347,6 +351,33 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
+async function readJsonBody(req, maxBytes = 8192) {
+  const chunks = []; let size = 0;
+  for await (const chunk of req) { size += chunk.length; if (size > maxBytes) throw new Error('Request body too large'); chunks.push(chunk); }
+  const raw = Buffer.concat(chunks).toString('utf8');
+  if (!raw) return {};
+  const parsed = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('JSON object required');
+  return parsed;
+}
+
+async function runWorkerCommand(task) {
+  const handlers = {
+    STATUS: async () => safeStatus(),
+    PAUSE_SCANNER: async () => { state.paused = true; state.status = 'paused'; return { paused: true }; },
+    RESUME_SCANNER: async () => { state.paused = false; state.status = 'active'; return { paused: false }; },
+    SCAN_NEXT: async () => {
+      if (!tasks.length) throw new Error('Scan universe is not ready');
+      const scanTask = tasks[taskCursor % tasks.length]; taskCursor = (taskCursor + 1) % tasks.length;
+      await refreshProviderSnapshot(scanTask.chain); await scanOneTask(scanTask);
+      return { scanned: { chain: scanTask.chain, pair: scanTask.pair, amount: scanTask.amount }, totalScans: state.totalScans };
+    },
+    ANALYTICS: async () => { const records = await readScanSamples(DATA_DIR, 5000); return { source: 'BULLX_WORKER_QUOTE_HISTORY', summary: summarizeQuoteHistory(records, MIN_NET_USD, MIN_NET_PERCENT), calibration: calibrateThresholds(records) }; },
+    LIST_STRATEGIES: async () => ({ strategies: strategyRegistry() }),
+    LIST_FLASH_PROVIDERS: async () => ({ providers: flashloanProviderStatus() }),
+  };
+  return handlers;
+}
 function authorizedControl(req) {
   const supplied = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!CONTROL_TOKEN || supplied.length !== CONTROL_TOKEN.length) return false;
@@ -378,6 +409,19 @@ const server = http.createServer(async (req, res) => {
         calibration: calibrateThresholds(records),
       });
       return;
+    }
+    if (url.pathname.startsWith('/worker/')) {
+      if (!authorizedControl(req)) { sendJson(res, 401, { error: 'Unauthorized' }); return; }
+      if (req.method === 'GET' && url.pathname === '/worker') { sendJson(res, 200, { ...workerCapabilities(), queue: listWorkerTasks(30) }); return; }
+      if (req.method === 'GET' && url.pathname.startsWith('/worker/tasks/')) {
+        const id = decodeURIComponent(url.pathname.slice('/worker/tasks/'.length));
+        const task = getWorkerTask(id); sendJson(res, task ? 200 : 404, task || { error: 'Task not found' }); return;
+      }
+      if (req.method === 'POST' && url.pathname === '/worker/tasks') {
+        const body = await readJsonBody(req); const task = enqueueWorkerTask(body);
+        processWorkerQueue(runWorkerCommand).catch((error) => log('worker_queue_failed', { error: String(error?.message || error) }));
+        sendJson(res, 202, task); return;
+      }
     }
     if (req.method === 'GET' && url.pathname === '/strategies') {
       sendJson(res, 200, { mode: 'AUTONOMOUS_SCAN_ONLY', strategies: strategyRegistry() });
