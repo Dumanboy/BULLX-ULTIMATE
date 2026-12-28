@@ -79,11 +79,25 @@ export async function runHummingbotScout({ task, env = process.env, fetchImpl = 
         mode: 'READ_ONLY_MARKET_DATA',
       });
     }
+    let bestCrossConnector = null;
+    for (const bid of quotes) {
+      for (const ask of quotes) {
+        if (bid.connector === ask.connector || bid.pair !== ask.pair || ask.ask <= 0) continue;
+        const spreadBps = ((bid.bid - ask.ask) / ask.ask) * 10_000;
+        if (!bestCrossConnector || spreadBps > bestCrossConnector.spreadBps) {
+          bestCrossConnector = {
+            pair: bid.pair,
+            buyConnector: ask.connector,
+            buyAsk: ask.ask,
+            sellConnector: bid.connector,
+            sellBid: bid.bid,
+            spreadBps: Math.round(spreadBps * 100) / 100,
+          };
+        }
+      }
+    }
     const bestBid = [...quotes].sort((a, b) => b.bid - a.bid)[0];
     const bestAsk = [...quotes].sort((a, b) => a.ask - b.ask)[0];
-    const spreadBps = bestBid && bestAsk && bestAsk.ask > 0
-      ? Math.round(((bestBid.bid - bestAsk.ask) / bestAsk.ask) * 10_000 * 100) / 100
-      : null;
     return agentResult('HUMMINGBOT_SCOUT', 'OBSERVED', {
       mode: 'READ_ONLY_MARKET_DATA',
       connectorsQueried: connectors,
@@ -91,7 +105,8 @@ export async function runHummingbotScout({ task, env = process.env, fetchImpl = 
       quotes: quotes.slice(0, 12),
       bestBid,
       bestAsk,
-      crossConnectorSpreadBps: spreadBps,
+      bestCrossConnector,
+      crossConnectorSpreadBps: bestCrossConnector?.spreadBps ?? null,
       note: 'Ticker snapshots are indicative; they are not executable depth-aware fills and no order endpoint is called.',
     });
   } catch (error) {
