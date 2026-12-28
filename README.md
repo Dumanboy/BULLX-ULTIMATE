@@ -34,3 +34,14 @@ The optional Node service integration uses NVIDIA NIM's OpenAI-compatible `/v1/c
 The Cloud Monitor remains monitor-only. It reads quote/capacity snapshots, computes estimated net profit and can send alerts. It has no wallet private-key variable, signing implementation or transaction broadcast path. The Flashbots relay module accepts already-signed transactions but its submission feature is disabled. The public claim endpoint never authorizes execution.
 
 Live trading requires verified deployed executor bytecode/ABI, chain-specific RPC and dedicated signer secrets, exact executable quotes, actual lender/pool capacity, fork tests, independent security review and a separate owner release. A compile or unit test is not a contract audit.
+ 
+## BULLX Plugin & Infrastructure Integration Hub (1.13.0)
+
+The Persian integration map is in [docs/PLUGIN_INTEGRATION_ARCHITECTURE_FA.md](docs/PLUGIN_INTEGRATION_ARCHITECTURE_FA.md).
+
+- The persistent Cloud Monitor now exposes `GET /providers`, with a canonical provider catalog, read API/group mapping and explicit read-only/unsupported/orchestrator states.
+- `/status` and `/integrations` include the same provider catalog. The catalog is metadata only; per-chain capacity still comes from the authenticated Cloudflare Finance API.
+- Provider classes cover Aave V3, Morpho Blue, DODO V2, SparkLend, Balancer V2, Curve crvUSD, Aave GHO FlashMinter, ERC-3156 registered lenders, Uniswap/PancakeSwap V3 pool flash and V2 flash swap.
+- All provider entries keep `liveExecutionEnabled=false`. A read API or source-level callback is not proof of executable lender capacity, a deployed BULLX executor, or a successful transaction.
+- ChatGPT connectors such as Aave, CoinMarketCap, CoinMarketCal, copy.top and LedgerBrain can support research and reviews in this workspace. They are not imported as app runtime SDKs; direct app use requires the provider's own API contract and server-side credentials.
+
