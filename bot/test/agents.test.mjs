@@ -135,12 +135,17 @@ test('GoPlus includes an optional access token only in the server-side Authoriza
   assert.equal(headers.authorization, 'Bearer server-secret');
 });
 
-test('Forta Watcher queries public GraphQL for the exact chain and token addresses', async () => {
+test('Forta Watcher requires a subscription API key before querying paid GraphQL', async () => {
+  const result = await runFortaWatcher({ task, opportunity, env: {}, fetchImpl: async () => { throw new Error('must not fetch'); } });
+  assert.equal(result.status, 'NOT_CONFIGURED');
+});
+
+test('Forta Watcher queries GraphQL with subscription token and exact chain/address filters', async () => {
   let captured;
   const result = await runFortaWatcher({
     task,
     opportunity,
-    env: {},
+    env: { FORTA_API_KEY: 'test-forta-key' },
     fetchImpl: async (url, options) => {
       captured = { url, options, body: JSON.parse(options.body) };
       return response({ data: { alerts: {
@@ -164,7 +169,7 @@ test('Forta Watcher queries public GraphQL for the exact chain and token address
   assert.equal(captured.body.variables.input.chainId, 56);
   assert.equal(captured.body.variables.input.createdSince, 3600000);
   assert.ok(captured.body.variables.input.addresses.includes('0x55d398326f99059ff775485246999027b3197955'));
-  assert.equal(captured.options.headers.authorization, undefined);
+  assert.equal(captured.options.headers.authorization, 'Bearer test-forta-key');
   assert.equal(result.status, 'CRITICAL_ALERTS');
   assert.equal(result.criticalCount, 1);
 });
@@ -295,6 +300,7 @@ test('Agent team status lists exactly seven named agents', () => {
   assert.equal(status.length, 7);
   assert.ok(status.some((row) => row.id === 'BULLX_AI_SUPERVISOR'));
   assert.ok(status.some((row) => row.id === 'GOPLUS_SECURITY' && row.status === 'READY_PUBLIC_API'));
+  assert.ok(status.some((row) => row.id === 'FORTA_WATCHER' && row.status === 'NOT_CONFIGURED'));
 });
 
 test('BULLX AI fallback receives only sanitized agent evidence and the deterministic verdict', async () => {
