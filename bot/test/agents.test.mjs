@@ -93,6 +93,16 @@ test('0x Quote Auditor gets an indicative price without requiring a taker addres
   assert.equal(result.executionEnabled, false);
 });
 
+test('GoPlus honors the explicit disable flag', async () => {
+  const result = await runGoPlusSecurityAgent({ task, opportunity, env: { GOPLUS_ENABLED: 'false' }, fetchImpl: async () => { throw new Error('must not fetch'); } });
+  assert.equal(result.status, 'DISABLED');
+});
+
+test('Forta honors the explicit disable flag', async () => {
+  const result = await runFortaWatcher({ task, opportunity, env: { FORTA_ENABLED: 'false' }, fetchImpl: async () => { throw new Error('must not fetch'); } });
+  assert.equal(result.status, 'DISABLED');
+});
+
 test('GoPlus marks a honeypot token as a high-risk result', async () => {
   let requestUrl = '';
   const result = await runGoPlusSecurityAgent({
