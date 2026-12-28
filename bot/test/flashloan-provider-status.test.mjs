@@ -20,7 +20,8 @@ test('protocol standard and retired/orchestrator entries are not misrepresented 
   assert.equal(providers.DYDX_SOLO.mode, 'UNSUPPORTED');
   assert.equal(providers.FURUCOMBO.mode, 'UNSUPPORTED');
   assert.equal(providers.DEFI_SAVER.kind, 'RECIPE_ORCHESTRATOR_NOT_A_LENDER');
-  assert.equal(providers.DEFI_SAVER.mode, 'SOURCE_ONLY');
+  assert.equal(providers.DEFI_SAVER.mode, 'ORCHESTRATOR_NO_DIRECT_ADAPTER');
+  assert.equal(providers.EIP3156.mode, 'REGISTERED_LENDERS_READ_ONLY');
 });
 
 test('provider status never advertises live execution', () => {
