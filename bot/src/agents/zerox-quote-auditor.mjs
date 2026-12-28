@@ -13,14 +13,14 @@ export async function runZeroXQuoteAuditor({ task, opportunity, env = process.en
   const buy = tokenDetails(opportunity, 'output', task, env);
   const sellAmount = decimalToRaw(task?.amount ?? opportunity?.inputAmount, sell.decimals);
   const taker = String(env.ZEROX_TAKER_ADDRESS || env.BULLX_EXECUTOR_ADDRESS || '').trim();
-  if (!chainId || !sell.address || !buy.address || !sellAmount || !taker) {
+  if (!chainId || !sell.address || !buy.address || !sellAmount) {
     return agentResult('ZEROX_QUOTE_AUDITOR', 'INSUFFICIENT_TOKEN_METADATA', {
       chainId,
       sellTokenConfigured: Boolean(sell.address && sell.decimals !== null),
       buyTokenConfigured: Boolean(buy.address && buy.decimals !== null),
       amountConfigured: Boolean(sellAmount),
       takerConfigured: Boolean(taker),
-      reason: 'A supported chain ID, token addresses/decimals, exact base-unit sell amount and ZEROX_TAKER_ADDRESS or BULLX_EXECUTOR_ADDRESS are required.',
+      reason: 'A supported chain ID, token addresses/decimals and exact base-unit sell amount are required. The 0x taker is optional for indicative pricing.'
       mode: 'INDICATIVE_PRICE_ONLY',
     });
   }
@@ -33,7 +33,7 @@ export async function runZeroXQuoteAuditor({ task, opportunity, env = process.en
   url.searchParams.set('sellToken', sell.address);
   url.searchParams.set('buyToken', buy.address);
   url.searchParams.set('sellAmount', sellAmount);
-  url.searchParams.set('taker', taker);
+  if (taker && /^0x[a-fA-F0-9]{40}$/.test(taker)) url.searchParams.set('taker', taker);
   try {
     const payload = await fetchJson(url.toString(), {
       headers: { '0x-api-key': apiKey, '0x-version': 'v2', accept: 'application/json' },
@@ -49,6 +49,7 @@ export async function runZeroXQuoteAuditor({ task, opportunity, env = process.en
       sellToken: sell.address,
       buyToken: buy.address,
       sellAmountRaw: sellAmount,
+      takerSupplied: Boolean(taker && /^0x[a-fA-F0-9]{40}$/.test(taker)),
       buyAmountRaw: safeText(String(payload?.buyAmount ?? ''), 96),
       minBuyAmountRaw: safeText(String(payload?.minBuyAmount ?? ''), 96),
       gas: safeText(String(payload?.gas ?? ''), 48),
