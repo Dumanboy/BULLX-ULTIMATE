@@ -13,6 +13,25 @@ function safeNumber(value) {
   return null;
 }
 
+function safeAgentEvidence(evidence) {
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) return {};
+  const allowed = ['HUMMINGBOT_SCOUT', 'ZEROX_QUOTE_AUDITOR', 'GOPLUS_SECURITY', 'FORTA_WATCHER', 'TENDERLY_SIMULATOR', 'MEV_GUARDIAN'];
+  return Object.fromEntries(allowed.map((id) => {
+    const row = evidence[id] && typeof evidence[id] === 'object' ? evidence[id] : {};
+    return [id, {
+      status: safeText(row.status, 48),
+      highRisk: row.highRisk === true,
+      reason: safeText(row.reason, 160),
+      riskFlags: Array.isArray(row.riskFlags) ? row.riskFlags.slice(0, 8).map((value) => safeText(value, 48)) : [],
+      criticalCount: safeNumber(row.criticalCount),
+      highCount: safeNumber(row.highCount),
+      elevatedTipPressure: row.elevatedTipPressure === true,
+      liquidityAvailable: row.liquidityAvailable === true,
+      simulationExecuted: row.simulationExecuted === true,
+    }];
+  }));
+}
+
 function safeOpportunity(event) {
   return {
     chain: safeText(event?.chain, 40),
