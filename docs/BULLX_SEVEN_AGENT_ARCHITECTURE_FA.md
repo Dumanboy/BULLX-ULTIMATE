@@ -1,4 +1,4 @@
-# BULLX Seven-Agent Hunter v1.18.0
+# BULLX Seven-Agent Hunter v1.21.0
 
 ## Purpose
 
@@ -11,7 +11,7 @@ Add six read-only specialist agents plus one deterministic BULLX AI Supervisor t
 | Hummingbot Scout | Compare cached bid/ask tickers across configured Hummingbot connectors | Requires a private Hummingbot API endpoint and Basic Auth credentials |
 | 0x Quote Auditor | Independent indicative price for the exact chain, token addresses and input amount | Requires `ZEROX_API_KEY`; no taker address is required for indicative `/price` requests |
 | GoPlus Security | Screen input/output token contracts for honeypot, blacklist, sell restrictions, ownership and tax risk flags | Uses GoPlus Token Security API; optional `GOPLUS_ACCESS_TOKEN` for plans requiring authorization |
-| Forta Watcher | Find recent threat alerts associated with token/pool contract addresses | Requires a Forta subscription/trial and `FORTA_API_KEY`; no anonymous paid GraphQL access is assumed |
+| RPC Threat Watcher | Find recent ownership, role, pause and proxy-upgrade events for candidate token/pool contracts | Uses the existing public EVM JSON-RPC fallback; no account, API key or subscription required |
 | Tenderly Simulator | Simulate a real transaction payload and report revert/error/gas result | Requires `TENDERLY_NODE_RPC_URL` or REST account/project/access key, plus exact `from`, `to` and calldata |
 | MEV Guardian | Read EVM fee-history, median/p90 tips and identify unusually high priority-fee pressure | Uses BULLX public RPC fallback by default; optional `MEV_RPC_URL` or `MEV_RPC_URL_<CHAIN>` overrides |
 | BULLX AI Supervisor | Combine deterministic specialist results, produce REJECT/REVIEW/MONITOR_ONLY, and request bounded Persian commentary | Uses existing BULLX AI Worker gateway; OpenAI Responses and NVIDIA NIM remain optional commentary fallbacks |
@@ -23,8 +23,8 @@ Add six read-only specialist agents plus one deterministic BULLX AI Supervisor t
 3. Only a candidate passing those deterministic gates enters the agent team.
 4. The six specialists run in parallel. Read-only market/security/fee results use bounded in-memory TTL caching; 0x remains scoped to the exact direction and amount. Tenderly is not cached because a simulation result is payload/state-specific.
 5. The deterministic supervisor evaluates critical flags, high/medium warnings and missing evidence:
-   - `REJECT`: critical GoPlus risk, Forta critical alert or Tenderly revert.
-   - `REVIEW`: medium/high alerts, GoPlus review flags, MEV fee pressure, incomplete data, missing credentials or missing transaction payload.
+   - `REJECT`: critical GoPlus risk or Tenderly revert.
+   - `REVIEW`: RPC ownership/role/upgrade events, GoPlus review flags, MEV fee pressure, incomplete data, missing credentials or missing transaction payload.
    - `MONITOR_ONLY`: all configured specialist evidence returned without review or critical flags. This is not authorization to trade.
 6. OpenAI/NVIDIA/BULLX AI may write additional commentary. Model output cannot change the deterministic verdict, quote, capacity, economics or execution authorization.
 7. BULLX records the evidence in the protected recent-opportunity/status payload and adds the supervisor's deterministic result to Telegram when Telegram delivery is configured.
@@ -45,7 +45,7 @@ Store these only in Railway → Service → Variables/Secrets. Never add keys to
 - Hummingbot: `HUMMINGBOT_API_URL`, `HUMMINGBOT_API_USER`, `HUMMINGBOT_API_PASS`; optional `HUMMINGBOT_CONNECTORS`. The API should be privately reachable (e.g. Tailscale/private network), not exposed to the public internet.
 - 0x: `ZEROX_API_KEY`; optional `ZEROX_TAKER_ADDRESS` (indicative pricing only; if specified it must be a valid EVM address).
 - GoPlus: optional `GOPLUS_ACCESS_TOKEN`; optional `GOPLUS_ENABLED=false` to disable screening.
-- Forta: required `FORTA_API_KEY` from an active subscription or trial; optional `FORTA_ENABLED=false`.
+- RPC Threat Watcher: no credentials required. Optional `RPC_THREAT_RPC_URL` or chain-specific `RPC_THREAT_RPC_URL_<CHAIN>` overrides the public fallback; `RPC_THREAT_MAX_BLOCKS` is clamped to 50–2,000 (default 500).
 - Tenderly: either `TENDERLY_NODE_RPC_URL`, or all of `TENDERLY_ACCOUNT_SLUG`, `TENDERLY_PROJECT_SLUG`, `TENDERLY_ACCESS_KEY`.
 - MEV Guardian: optional `MEV_RPC_URL` and/or chain-specific `MEV_RPC_URL_ETHEREUM`, `MEV_RPC_URL_BSC`, `MEV_RPC_URL_ARBITRUM`, `MEV_RPC_URL_BASE`, `MEV_RPC_URL_OPTIMISM`, `MEV_RPC_URL_POLYGON`.
 - Token metadata overrides/additions: optional `BULLX_AGENT_TOKEN_REGISTRY_JSON`. Format is a JSON object keyed by chain ID, then upper-case token symbol with `address` and `decimals`, e.g. `{"1":{"USDC":{"address":"0x...","decimals":6}}}`. Built-in defaults currently cover the six configured EVM networks and current BULLX scan tokens.
@@ -60,7 +60,7 @@ Store these only in Railway → Service → Variables/Secrets. Never add keys to
 
 Without new secrets:
 - Ready through current BULLX infrastructure: GoPlus public token-security adapter (subject to provider availability), MEV Guardian using BULLX public RPC endpoints, and the deterministic/Worker-AI Supervisor.
-- `NOT_CONFIGURED`: Hummingbot, 0x, Forta, Tenderly. Forta specifically requires a paid/trial API subscription and API key.
+- `NOT_CONFIGURED`: Hummingbot, 0x and Tenderly. RPC Threat Watcher runs from the public EVM RPC fallback without provider credentials.
 - Tenderly also returns `AWAITING_EXECUTION_PAYLOAD` when no exact transaction payload exists. Current quote scanner results are not silently upgraded to a transaction simulation.
 - The status catalog is not proof that an external provider credential is active. The first successful per-candidate response is the evidence of a working connection.
 
@@ -69,7 +69,7 @@ Without new secrets:
 - Every agent result includes `executionEnabled: false`; whole team includes `executionAuthorized: false`.
 - Hummingbot only calls connector list and cached ticker endpoints; it does not call any order/execute endpoint.
 - 0x only calls indicative `/price`; it does not create an order or return a transaction for broadcast.
-- GoPlus/Forta are security and threat evidence, not proof that a token or contract is safe.
+- GoPlus and RPC Threat Watcher provide security evidence, not proof that a token or contract is safe. The RPC watcher examines only a bounded recent-block window and may miss older or unindexed events.
 - Tenderly only simulates a supplied payload; it does not sign, submit, persist or broadcast a transaction.
 - MEV Guardian only reads `eth_feeHistory`. Flashbots `eth_callBundle` is not executed because it requires a properly signed bundle and relay authentication.
 - AI commentary is untrusted explanatory text and cannot alter the deterministic verdict or execution controls.
