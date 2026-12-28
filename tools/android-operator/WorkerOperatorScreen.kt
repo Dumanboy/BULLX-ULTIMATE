@@ -81,7 +81,15 @@ fun WorkerOperatorScreen(
             scope.launch {
                 try {
                     var task = withContext(Dispatchers.IO) {
-                        BullxWorkerApi.createTask(baseUrl, accessCode, deviceId, command, reportContext)
+                        BullxWorkerApi.createTask(
+                            baseUrl, accessCode, deviceId, command,
+                            reportContext?.let { report ->
+                                JSONObject().put("chain", report.optString("chain"))
+                                    .put("mode", report.optString("mode"))
+                                    .put("opportunityCount", report.optInt("opportunityCount"))
+                                    .put("summary", report.optString("detail").take(1500))
+                            }
+                        )
                     }
                     val id = task.optString("id")
                     var attempts = 0
