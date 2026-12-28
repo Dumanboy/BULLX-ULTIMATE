@@ -14,6 +14,10 @@ This branch is intentionally released in **Paper Mode only**. Build success and 
 
 Add secrets only in the app's **Dashboard → Secrets**. Do not enter values in a browser form, code file, entity, APK, issue tracker, or ChatGPT conversation.
 
+### Public claim API
+
+The public endpoint `POST /api/public-routes/hunt/claim` accepts a bounded opaque signal ID and grants a **60-second exclusive discovery lease** through the durable Base44 Actor reservation. It is intentionally public for external queue consumers, but it returns only a sanitized discovery summary. It never returns `intent_json`, authorizes a wallet, signs a transaction, or broadcasts a trade. A claim is not a trade execution permission. Keep the 60-second lease and the actor's replay/idempotency behavior; do not replace it with a public arbitrary `?claim=1` query parameter.
+
 ### Scheduler
 
 | Secret name | Purpose |

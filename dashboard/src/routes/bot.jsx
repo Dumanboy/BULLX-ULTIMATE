@@ -1,182 +1,181 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Play, Radar } from "lucide-react";
+import { Loader2, Play, Square, Radar, Activity, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import ConsoleShell from "@/components/console/ConsoleShell";
-import WatchForm from "@/components/bot/WatchForm";
-import WatchList from "@/components/bot/WatchList";
 import SignalFeed from "@/components/bot/SignalFeed";
-import EngineCard from "@/components/bot/EngineCard";
 import { base44 } from "@/api/base44Client";
-import { runHuntNow } from "@/lib/bot-fns";
+import { runAutoHunt } from "@/lib/bot-fns";
 import { fmtPct } from "@/lib/format";
 
 export const Route = createFileRoute("/bot")({
   head: () => ({
     meta: [
-      { title: "ربات دیده‌بان و Paper Mode — BULLX" },
-      { name: "description", content: "دیده‌بان بازار BULLX و ثبت نتایج ارزیابی Paper Mode." },
+      { title: "شکار خودکار بازار — BULLX" },
+      { name: "description", content: "کشف خودکار فرصت‌ها، تخمین سود خالص و ارزیابی محافظه‌کارانه در Paper Mode." },
     ],
   }),
   component: BotPage,
 });
 
-const OWNER_ERROR = "برای تغییر واچ‌لیست باید با حساب صاحب کنسول وارد شوی.";
-
 function BotPage() {
-  const run = useServerFn(runHuntNow);
-  const [watches, setWatches] = useState([]);
-  const [signals, setSignals] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const hunt = useServerFn(runAutoHunt);
+  const timerRef = useRef(null);
+  const runningRef = useRef(false);
   const [running, setRunning] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [signals, setSignals] = useState([]);
   const [error, setError] = useState(null);
   const [lastRun, setLastRun] = useState(null);
 
-  async function reload() {
-    const [watchRows, signalRows] = await Promise.all([
-      base44.entities.HuntWatch.list("-created_date", 20),
-      base44.entities.HuntSignal.list("-created_date", 20),
-    ]);
-    setWatches(watchRows);
-    setSignals(signalRows);
-  }
-
-  useEffect(() => {
-    reload()
-      .catch(() => setError("خواندن واچ‌لیست ناموفق بود."))
-      .finally(() => setLoading(false));
+  const reloadSignals = useCallback(async () => {
+    const rows = await base44.entities.HuntSignal.list("-created_date", 20);
+    setSignals(rows);
   }, []);
 
   useEffect(() => {
+    reloadSignals().catch(() => setError("خواندن وضعیت شکارچی ناموفق بود."));
     const unsubscribe = base44.entities.HuntSignal.subscribe((event) => {
       if (event.type === "create" && event.data) {
-        const signal = event.data;
-        setSignals((prev) => [signal, ...prev].slice(0, 20));
-        toast.success(`فرصت تازه: ${signal.symbol} · ${fmtPct(signal.net_pct)}`);
+        setSignals((previous) => [event.data, ...previous].slice(0, 20));
+        toast.success(`فرصت تازه شناسایی شد: ${event.data.symbol} · ${fmtPct(event.data.net_pct)}`);
+      }
+      if (event.type === "update" && event.data) {
+        setSignals((previous) => previous.map((item) => item.id === event.data.id ? event.data : item));
       }
     });
-    return unsubscribe;
-  }, []);
+    return () => {
+      runningRef.current = false;
+      if (timerRef.current) clearTimeout(timerRef.current);
+      unsubscribe();
+    };
+  }, [reloadSignals]);
 
-  async function addWatch(values) {
+  const runCycle = useCallback(async () => {
+    if (!runningRef.current) return;
     setBusy(true);
     setError(null);
     try {
-      const record = await base44.entities.HuntWatch.create({ ...values, active: true });
-      setWatches((prev) => [record, ...prev]);
-    } catch {
-      setError(OWNER_ERROR);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function toggleWatch(watch) {
-    setBusy(true);
-    setError(null);
-    try {
-      await base44.entities.HuntWatch.update(watch.id, { active: !watch.active });
-      setWatches((prev) => prev.map((item) => (item.id === watch.id ? { ...item, active: !item.active } : item)));
-    } catch {
-      setError(OWNER_ERROR);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function removeWatch(watch) {
-    setBusy(true);
-    setError(null);
-    try {
-      await base44.entities.HuntWatch.delete(watch.id);
-      setWatches((prev) => prev.filter((item) => item.id !== watch.id));
-    } catch {
-      setError(OWNER_ERROR);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRun() {
-    setRunning(true);
-    setError(null);
-    try {
-      const result = await run({});
-      setLastRun(result);
-      await reload();
+      const result = await hunt({});
+      setLastRun({ ...result, at: new Date().toISOString() });
+      await reloadSignals();
     } catch (err) {
-      setError(err?.status === 403 ? OWNER_ERROR : "اجرای دیده‌بان ناموفق بود. دوباره تلاش کن.");
+      setError(err?.status === 403
+        ? "برای شروع شکار خودکار باید با حساب مالک/ادمین وارد شوی."
+        : "چرخهٔ شکار ناموفق بود؛ اتصال بازار یا دسترسی سرور را بررسی کن.");
     } finally {
-      setRunning(false);
+      setBusy(false);
+      if (runningRef.current) timerRef.current = setTimeout(runCycle, 45_000);
     }
+  }, [hunt, reloadSignals]);
+
+  function toggleHunt() {
+    if (runningRef.current) {
+      runningRef.current = false;
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = null;
+      setRunning(false);
+      toast.info("شکار خودکار متوقف شد.");
+      return;
+    }
+    runningRef.current = true;
+    setRunning(true);
+    toast.success("شکار خودکار شروع شد.");
+    runCycle();
   }
 
   return (
     <ConsoleShell>
       <div className="space-y-6">
-        <header className="flex flex-wrap items-end justify-between gap-3">
+        <header className="flex flex-col items-center gap-4 border-y border-border py-9 text-center">
+          <div className="terminal-brand-mark size-12 text-[17px]" aria-hidden="true">
+            <Radar className="size-6" />
+          </div>
           <div>
-            <h1 className="font-heading text-[30px] font-medium leading-tight text-foreground">ربات دیده‌بان</h1>
-            <p className="mt-1.5 max-w-2xl text-[12.5px] leading-6 text-muted-foreground">
-              واچ‌لیست را بده و آستانه را تعیین کن؛ دیده‌بان در سرور بازار را می‌سنجد و هر فرصت واجد شرایط را
-              به‌صورت سیگنال ثبت و در Paper Mode با کنترل‌های سمت سرور ارزیابی می‌کند. هیچ تراکنش واقعی ارسال نمی‌شود.
+            <p className="num text-[9px] tracking-[0.24em] text-primary">AUTONOMOUS MARKET HUNTER</p>
+            <h1 className="mt-2 font-heading text-[28px] font-semibold text-foreground sm:text-[34px]">
+              شکارچی خودکار BULLX
+            </h1>
+            <p className="mx-auto mt-2 max-w-xl text-[12.5px] leading-7 text-muted-foreground">
+              توکن‌ها، شبکه‌ها، اختلاف قیمت، درصد سود و حجم پیشنهادی را موتور به‌صورت خودکار بررسی می‌کند.
             </p>
           </div>
           <button
             type="button"
-            onClick={handleRun}
-            disabled={running}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-[12.5px] font-semibold text-primary-foreground disabled:opacity-60"
+            onClick={toggleHunt}
+            disabled={busy && !running}
+            className={`mt-2 inline-flex min-w-[220px] items-center justify-center gap-3 border px-8 py-4 text-[14px] font-bold transition-colors disabled:cursor-wait disabled:opacity-70 ${running ? "border-destructive/70 bg-destructive/10 text-destructive hover:bg-destructive/15" : "border-primary bg-primary text-primary-foreground hover:bg-foreground hover:text-background"}`}
           >
-            {running ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-            {running ? "در حال بررسی" : "بررسی همین حالا"}
+            {busy ? <Loader2 className="size-5 animate-spin" /> : running ? <Square className="size-4" /> : <Play className="size-5" />}
+            {running ? "توقف شکار" : "شروع شکار"}
           </button>
+          <span className={`terminal-status ${running ? "" : "border-border text-muted-foreground"}`}>
+            <i className={`terminal-status-dot ${running ? "" : "bg-muted-foreground shadow-none"}`} />
+            {running ? (busy ? "SCANNING MARKETS" : "HUNTING / TAB ACTIVE") : "HUNTER STANDBY"}
+          </span>
         </header>
 
         {error ? (
-          <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-[12.5px] text-destructive">
+          <div role="alert" className="border border-destructive/40 bg-destructive/10 px-4 py-3 text-[12px] text-destructive">
             {error}
           </div>
         ) : null}
 
-        {lastRun ? (
-          <div className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-[12px] text-muted-foreground">
-            <span className="num text-foreground">{lastRun.checked}</span> واچ بررسی شد ·{" "}
-            <span className="num text-primary">{lastRun.created}</span> سیگنال ثبت شد ·{" "}
-            <span className="num">{lastRun.results?.reduce((sum, item) => sum + (item.paperEvaluated || 0), 0) || 0}</span> ارزیابی Paper Mode.
-          </div>
-        ) : null}
+        <div className="grid gap-px border border-border bg-border sm:grid-cols-3">
+          <Metric icon={Activity} label="چرخه‌های اسکن‌شده" value={lastRun?.checked ?? "—"} />
+          <Metric icon={Radar} label="فرصت‌های شناسایی‌شده" value={lastRun?.created ?? "—"} />
+          <Metric icon={TrendingUp} label="بهترین سود خالص برآوردی" value={lastRun ? fmtPct(lastRun.bestNet) : "—"} />
+        </div>
 
-        <section className="panel overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <Radar className="size-3.5 text-primary" />
-              <h2 className="font-heading text-[15px] font-medium text-foreground">واچ‌لیست</h2>
-            </div>
-            <span className="text-[10.5px] text-muted-foreground">{watches.length} مورد</span>
+        <section className="panel space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-heading text-[14px] font-semibold text-foreground">عملکرد آخرین چرخه</h2>
+            <span className="num text-[9px] text-muted-foreground">AUTO DISCOVERY · 45 SEC / TAB ACTIVE</span>
           </div>
-          <WatchForm onSubmit={addWatch} busy={busy} />
-          {loading ? (
-            <p className="px-4 py-10 text-center text-[12.5px] text-muted-foreground">در حال خواندن…</p>
-          ) : (
-            <WatchList watches={watches} onToggle={toggleWatch} onRemove={removeWatch} busy={busy} />
-          )}
+          <div className="grid gap-3 text-[11px] sm:grid-cols-3">
+            <div className="border-s border-border ps-3">
+              <p className="text-muted-foreground">ارزیابی Paper Mode</p>
+              <p className="num mt-1 text-[16px] text-foreground">{lastRun?.paperEvaluated ?? 0}</p>
+            </div>
+            <div className="border-s border-border ps-3">
+              <p className="text-muted-foreground">ردشده توسط کنترل‌ها</p>
+              <p className="num mt-1 text-[16px] text-accent">{lastRun?.paperRejected ?? 0}</p>
+            </div>
+            <div className="border-s border-border ps-3">
+              <p className="text-muted-foreground">چرخه ناموفق</p>
+              <p className="num mt-1 text-[16px] text-destructive">{lastRun?.results?.filter((item) => item.failed).length ?? 0}</p>
+            </div>
+          </div>
+          <p className="text-[10.5px] leading-6 text-muted-foreground">
+            حجم پیشنهادی برابر حداکثر یک‌سوم نقدینگی گزارش‌شدهٔ جفت و حداقل ۱۰٬۰۰۰ دلار است؛ این فقط تخمین کشف بازار است، نه ظرفیت قطعی وام‌دهنده یا قیمت اجرایی.
+          </p>
         </section>
 
-        <EngineCard />
-
         <section className="panel overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
-            <h2 className="font-heading text-[15px] font-medium text-foreground">سیگنال‌های دیده‌بان</h2>
-            <span className="num border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px] text-primary">
-              زنده
-            </span>
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 className="font-heading text-[14px] font-semibold text-foreground">فرصت‌های اخیر</h2>
+            <span className="num text-[9px] text-muted-foreground">{signals.length} RECORDS</span>
           </div>
           <SignalFeed signals={signals} />
         </section>
+
+        <p className="text-[10.5px] leading-6 text-muted-foreground">
+          وضعیت فعلی فقط Paper Mode است. تا اتصال quote و ظرفیت دقیق on-chain، شبیه‌سازی تراکنش و ثبت امن signer، هیچ معاملهٔ واقعی امضا یا ارسال نمی‌شود. حلقهٔ ۴۵ ثانیه‌ای فقط وقتی این صفحه باز بماند فعال است؛ اجرای پس‌زمینهٔ مستقل هنوز تنظیم نشده است.
+        </p>
       </div>
     </ConsoleShell>
+  );
+}
+
+function Metric({ icon: Icon, label, value }) {
+  return (
+    <div className="bg-card px-4 py-4">
+      <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+        <Icon className="size-3.5 text-primary" />
+        {label}
+      </div>
+      <p className="num mt-2 text-[20px] font-semibold text-foreground">{value}</p>
+    </div>
   );
 }
