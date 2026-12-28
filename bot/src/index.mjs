@@ -10,6 +10,7 @@ import { inspectNadirOpportunity, nadirIntegrationStatus } from './nadir-arbitra
 import { classifyManuelFlashArb, manuelFlashArbStatus } from './manuel-flash-arb.mjs';
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
 import { buildAstraTelegramBrief } from './ai-brief.mjs';
+import { scoreOpportunityIntelligence } from './opportunity-intelligence.mjs';
 import { buildWorkerApiHeaders } from './worker-auth.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
@@ -28,6 +29,7 @@ const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 const CONTROL_TOKEN = process.env.BOT_CONTROL_TOKEN || '';
 const BOT_ENABLED = String(process.env.BOT_ENABLED ?? 'true').toLowerCase() !== 'false';
 const BOT_AI_TELEGRAM_BRIEF = String(process.env.BOT_AI_TELEGRAM_BRIEF ?? 'true').toLowerCase() !== 'false';
+const BOT_AI_MIN_SCORE = Math.min(100, Math.max(0, Number(process.env.BOT_AI_MIN_SCORE || 70)));
 const BOT_MANUEL_FLASH_ARB_ENABLED = String(process.env.BOT_MANUEL_FLASH_ARB_ENABLED ?? 'true').toLowerCase() !== 'false';
 const DATA_DIR = path.resolve(process.env.BOT_DATA_DIR || './bot/data');
 
@@ -73,6 +75,8 @@ const state = {
   totalScans: 0,
   totalPositiveCandidates: 0,
   totalCapacityConfirmed: 0,
+  totalIntelligenceEvaluated: 0,
+  totalAiReviews: 0,
   totalNadirCompatibleCandidates: 0,
   totalAlertsSent: 0,
   currentTask: null,
@@ -173,7 +177,7 @@ function sendTelegramMessage(message) {
   });
 }
 
-function formatOpportunity(chain, opportunity, provider, strategy) {
+function formatOpportunity(chain, opportunity, provider, strategy, intelligence) {
   return [
     'BULLX · نامزد آربیتراژ (پایش فقط‌خواندنی)',
     chain + ' · ' + opportunity.pair,
@@ -182,6 +186,7 @@ function formatOpportunity(chain, opportunity, provider, strategy) {
     'مقدار: ' + opportunity.inputAmount + ' ' + opportunity.inputToken,
     'خرید: ' + opportunity.buy?.dex + ' → فروش: ' + opportunity.sell?.dex,
     'وام‌دهندهٔ بررسی‌شده: ' + provider,
+    'امتیاز کیفیت داده و شرایط اولیه: ' + intelligence.score + '/100 (' + intelligence.tier + ')؛ این امتیاز احتمال سود نیست.',
     'این فرصت شبیه‌سازی نهایی Executor نیست؛ هیچ تراکنشی امضا یا ارسال نشده است.',
   ].join('\n');
 }
@@ -217,6 +222,8 @@ async function handleScanResult(task, result) {
     if (!capacityCheck.available) continue;
     confirmed += 1;
     state.totalCapacityConfirmed += 1;
+    const intelligence = scoreOpportunityIntelligence({ opportunity, strategyDecision, capacityCheck, strategy });
+    state.totalIntelligenceEvaluated += 1;
     const key = makeOpportunityKey(task.chain, opportunity);
     const previous = alertCooldowns.get(key) || 0;
     const now = Date.now();
@@ -241,6 +248,7 @@ async function handleScanResult(task, result) {
       capacity: capacityCheck.asset?.availableLiquidity,
       status: 'OPPORTUNITY_DETECTED_NOT_EXECUTED',
       integration: manuelRoute ? 'MANUEL_FLASH_ARB' : 'NADIR_COMPATIBLE_OR_NATIVE',
+      intelligence,
       upstreamIntegration: {
         source: nadirRoute.source,
         compatible: nadirRoute.compatible,
@@ -254,13 +262,14 @@ async function handleScanResult(task, result) {
     state.recentOpportunities = state.recentOpportunities.slice(0, 25);
     log('positive_net_candidate', event);
     try {
-      let telegramText = formatOpportunity(task.chain, opportunity, capacityCheck.provider, strategy);
-      if (BOT_AI_TELEGRAM_BRIEF) {
+      let telegramText = formatOpportunity(task.chain, opportunity, capacityCheck.provider, strategy, intelligence);
+      if (BOT_AI_TELEGRAM_BRIEF && intelligence.score >= BOT_AI_MIN_SCORE) {
         try {
           const aiBrief = await buildAstraTelegramBrief(apiRequest, event);
           if (aiBrief?.answer) {
-            const label = aiBrief.provider === 'VERCEL_AI_GATEWAY' ? 'GPT-6.3 Astra' : 'BULLX AI';
+            const label = aiBrief.provider === 'OPENAI_RESPONSES' ? 'OpenAI Responses' : aiBrief.provider === 'NVIDIA_NIM' ? 'NVIDIA NIM' : aiBrief.provider === 'VERCEL_AI_GATEWAY' ? 'GPT-6.3 Astra' : 'BULLX AI';
             telegramText += '\n\n' + label + ': ' + aiBrief.answer;
+            state.totalAiReviews += 1;
           }
         } catch (aiError) {
           log('astra_telegram_brief_failed', { error: String(aiError?.message || aiError).slice(0, 180) });
@@ -340,6 +349,12 @@ function safeStatus() {
     minimumNetProfitPercent: MIN_NET_PERCENT,
     pairWhitelistCount: PAIR_WHITELIST.size,
     pairBlacklistCount: PAIR_BLACKLIST.size,
+    aiProviders: {
+      openaiResponsesConfigured: Boolean(process.env.OPENAI_API_KEY),
+      openaiModel: String(process.env.OPENAI_MODEL || 'gpt-6.3-astra'),
+      nvidiaNimConfigured: Boolean(process.env.NVIDIA_NIM_BASE_URL && process.env.NVIDIA_NIM_API_KEY && process.env.NVIDIA_NIM_MODEL),
+      minimumCandidateQualityForAi: BOT_AI_MIN_SCORE,
+    },
     integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)],
     manuelFlashArb: manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED),
   };
