@@ -90,6 +90,12 @@ replace_once(
     "",
     "remove both minimum-profit fields",
 )
+replace_once(
+    screen,
+    '                                val selectedChain = selected.ifBlank { options.firstOrNull()?.id.orEmpty() }\n',
+    "",
+    "remove stale single-chain variable",
+)
 replace_once(screen, "SmartBotMonitorService.start(context, minimumNet, minimumNetUsd, allChains, selectedChain)", "SmartBotMonitorService.start(context)", "start unconditional full-cycle hunter")
 replace_once(screen, 'status = "درخواست راه‌اندازی سرویس پایش پس‌زمینه ارسال شد…"', 'status = "درخواست راه‌اندازی چرخهٔ کامل پایش همهٔ شبکه‌ها ارسال شد…"', "update start status")
 
