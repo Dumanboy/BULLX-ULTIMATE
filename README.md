@@ -17,6 +17,14 @@ The Base44 dashboard exposes a public 60-second exclusive claim lease for active
 - `mmarfinetz/arbitrage-bot`: BULLX's separate `flashloan/src/flashbots-bundle.js` already implements bounded `eth_callBundle`, `eth_sendBundle` and `mev_sendBundle` request construction plus Flashbots auth signing. This is an independent BULLX implementation, not a verbatim copy of the upstream repository. The persistent monitor still does not consume the upstream repo's websocket/event stream and bundle submission remains disabled.
 - Both upstream repositories declare MIT licenses. Preserve notices if any source is later copied. The Nadir repository tree also contains committed `.env` and `backend/.env` files; BULLX excludes those files, logs, artifacts and cache data.
 
+## AI Hunter Intelligence v1.12.0
+
+- Deterministic 0–100 opportunity evidence ranking is computed after strategy and exact supported lender-capacity checks.
+- OpenAI Responses API provides optional structured Persian risk analysis for high-scoring candidates; provider fallback is NVIDIA NIM, then the existing BULLX Worker AI endpoint.
+- AI receives bounded market metadata only, cannot modify deterministic eligibility/quotes/capacity, and has no signer or transaction execution tools.
+- Configure `OPENAI_API_KEY` only as a Railway service secret. Optional `OPENAI_MODEL`, `OPENAI_BASE_URL` and `BOT_AI_MIN_SCORE` are server environment settings.
+- The Base44 console adds deterministic hunt-quality badges and an admin-only AI review action using its server-side AI gateway.
+
 ## NVIDIA NIM
 
 The optional Node service integration uses NVIDIA NIM's OpenAI-compatible `/v1/chat/completions` API for sanitized Telegram explanations. It falls back to the existing BULLX AI endpoint when NIM is unconfigured or unavailable. Configure `NVIDIA_NIM_BASE_URL`, `NVIDIA_NIM_API_KEY` and `NVIDIA_NIM_MODEL` only in Railway Secrets. AI is advisory and cannot authorize or execute trades.
