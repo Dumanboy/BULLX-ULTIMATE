@@ -249,7 +249,7 @@ test('MEV Guardian uses configured BULLX public RPC fallback and reads fee histo
   assert.match(captured.url, /bsc-dataseed\.binance\.org/);
   assert.equal(captured.body.method, 'eth_feeHistory');
   assert.equal(result.source, 'PUBLIC_RPC_ETH_FEE_HISTORY');
-  assert.equal(result.relayEndpointKnown, true);
+  assert.equal(result.relayEndpointKnown, false);
   assert.equal(result.relaySimulation, 'NOT_RUN_SIGNED_BUNDLE_REQUIRED');
   assert.equal(result.latestBaseFeeGwei, 1);
   assert.equal(result.executionEnabled, false);
