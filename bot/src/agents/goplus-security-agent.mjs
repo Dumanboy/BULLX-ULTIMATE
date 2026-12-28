@@ -21,7 +21,9 @@ export async function runGoPlusSecurityAgent({ task, opportunity, env = process.
   const url = new URL('https://api.gopluslabs.io/api/v1/token_security/' + chainId);
   url.searchParams.set('contract_addresses', addresses.join(','));
   try {
-    const payload = await fetchJson(url.toString(), { headers: { accept: 'application/json' } }, 7_000, fetchImpl);
+    const headers = { accept: 'application/json' };
+    if (env.GOPLUS_ACCESS_TOKEN) headers.authorization = 'Bearer ' + String(env.GOPLUS_ACCESS_TOKEN).trim();
+    const payload = await fetchJson(url.toString(), { headers }, 7_000, fetchImpl);
     if (String(payload?.code) !== '1' || !payload?.result || typeof payload.result !== 'object') {
       return agentResult('GOPLUS_SECURITY', 'NO_SECURITY_RESULT', {
         chainId,
