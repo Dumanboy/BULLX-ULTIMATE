@@ -1,3 +1,42 @@
+const DEFAULT_TOKEN_REGISTRY = Object.freeze({
+  '56': {
+    USDT: { address: '0x55d398326f99059fF775485246999027B3197955', decimals: 18 },
+    USDC: { address: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', decimals: 18 },
+    WBNB: { address: '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c', decimals: 18 },
+    BTCB: { address: '0x7130d2A12B9BCbFAe4f2634d864A1Ee1Ce3Ead9c', decimals: 18 },
+    ETH: { address: '0x2170Ed0880ac9A755fd29B2688956BD959F933F8', decimals: 18 },
+  },
+  '1': {
+    USDC: { address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', decimals: 6 },
+    WETH: { address: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2', decimals: 18 },
+  },
+  '137': {
+    USDC: { address: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359', decimals: 6 },
+    WPOL: { address: '0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270', decimals: 18 },
+  },
+  '42161': {
+    USDC: { address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', decimals: 6 },
+    WETH: { address: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1', decimals: 18 },
+  },
+  '10': {
+    USDC: { address: '0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85', decimals: 6 },
+    WETH: { address: '0x4200000000000000000000000000000000000006', decimals: 18 },
+  },
+  '8453': {
+    USDC: { address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', decimals: 6 },
+    WETH: { address: '0x4200000000000000000000000000000000000006', decimals: 18 },
+  },
+});
+
+const DEFAULT_RPC_BY_CHAIN = Object.freeze({
+  '1': 'https://ethereum-rpc.publicnode.com',
+  '10': 'https://optimism-rpc.publicnode.com',
+  '56': 'https://bsc-dataseed.binance.org/',
+  '137': 'https://polygon-bor-rpc.publicnode.com',
+  '8453': 'https://base-rpc.publicnode.com',
+  '42161': 'https://arbitrum-one-rpc.publicnode.com',
+});
+
 const CHAIN_IDS = Object.freeze({
   ethereum: 1, mainnet: 1, eth: 1,
   optimism: 10, op: 10,
@@ -29,14 +68,32 @@ export function isAddress(value) {
   return typeof value === 'string' && /^0x[a-fA-F0-9]{40}$/.test(value);
 }
 
+export function defaultRpcUrlFor(chain) {
+  const id = chainIdFor(chain);
+  return id === null ? null : DEFAULT_RPC_BY_CHAIN[String(id)] || null;
+}
+
 export function readTokenRegistry(env = process.env) {
+  const merged = Object.fromEntries(Object.entries(DEFAULT_TOKEN_REGISTRY).map(([chain, tokens]) => [
+    chain, Object.fromEntries(Object.entries(tokens).map(([symbol, token]) => [symbol, { ...token }])),
+  ]));
   const raw = String(env.BULLX_AGENT_TOKEN_REGISTRY_JSON || '').trim();
-  if (!raw) return {};
+  if (!raw) return merged;
   try {
     const value = JSON.parse(raw);
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return merged;
+    for (const [chain, tokens] of Object.entries(value)) {
+      if (!tokens || typeof tokens !== 'object' || Array.isArray(tokens)) continue;
+      merged[chain] ||= {};
+      for (const [symbol, token] of Object.entries(tokens)) {
+        if (token && typeof token === 'object' && !Array.isArray(token)) {
+          merged[chain][symbol.toUpperCase()] = { ...(merged[chain][symbol.toUpperCase()] || {}), ...token };
+        }
+      }
+    }
+    return merged;
   } catch {
-    return {};
+    return merged;
   }
 }
 
