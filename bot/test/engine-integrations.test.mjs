@@ -69,7 +69,7 @@ test('Freqtrade/FreqAI uses the documented ping endpoint and does not send contr
 test('OctoBot node reachability is not mislabeled as live trading', async () => {
   const rows = await probeTradingEngineIntegrations({ OCTOBOT_NODE_URL: 'https://octobot.internal' },
     async (url, options) => {
-      assert.equal(String(url), 'https://octobot.internal/');
+      assert.equal(String(url), 'https://octobot.internal');
       assert.equal(options.method, 'GET');
       return response('<html>OctoBot</html>');
     });
