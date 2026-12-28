@@ -16,6 +16,25 @@ function safeNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+function safeAgentEvidence(evidence) {
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) return {};
+  const allowed = ['HUMMINGBOT_SCOUT', 'ZEROX_QUOTE_AUDITOR', 'GOPLUS_SECURITY', 'FORTA_WATCHER', 'TENDERLY_SIMULATOR', 'MEV_GUARDIAN'];
+  return Object.fromEntries(allowed.map((id) => {
+    const row = evidence[id] && typeof evidence[id] === 'object' ? evidence[id] : {};
+    return [id, {
+      status: safeText(row.status, 48),
+      highRisk: row.highRisk === true,
+      reason: safeText(row.reason, 160),
+      riskFlags: Array.isArray(row.riskFlags) ? row.riskFlags.slice(0, 8).map((value) => safeText(value, 48)) : [],
+      criticalCount: safeNumber(row.criticalCount),
+      highCount: safeNumber(row.highCount),
+      elevatedTipPressure: row.elevatedTipPressure === true,
+      liquidityAvailable: row.liquidityAvailable === true,
+      simulationExecuted: row.simulationExecuted === true,
+    }];
+  }));
+}
+
 function safeOpportunity(event) {
   return {
     chain: safeText(event?.chain, 40),
@@ -95,6 +114,7 @@ function validateAssessment(value) {
 export async function buildOpenAIResponsesBrief(event, {
   env = process.env,
   fetchImpl = globalThis.fetch,
+  agentEvidence = event?.agentEvidence,
 } = {}) {
   const apiKey = String(env.OPENAI_API_KEY || '').trim();
   if (!apiKey) return null;
@@ -102,7 +122,12 @@ export async function buildOpenAIResponsesBrief(event, {
 
   const baseUrl = String(env.OPENAI_BASE_URL || DEFAULT_BASE_URL).trim();
   const model = String(env.OPENAI_MODEL || DEFAULT_MODEL).trim();
-  const context = { opportunity: safeOpportunity(event), mode: 'MONITOR_ONLY' };
+  const context = {
+    opportunity: safeOpportunity(event),
+    agentEvidence: safeAgentEvidence(agentEvidence),
+    supervisorVerdict: safeText(event?.supervisorVerdict, 32),
+    mode: 'MONITOR_ONLY',
+  };
   const serialized = JSON.stringify(context);
   const boundedContext = serialized.length > MAX_CONTEXT_CHARS
     ? { truncated: true, summary: serialized.slice(0, MAX_CONTEXT_CHARS) }
@@ -125,6 +150,8 @@ export async function buildOpenAIResponsesBrief(event, {
         'Do not invent prices, gas, lender fees, pool capacity, freshness, simulations, fills, contract verification, or realized P&L.',
         'Explain uncertainty and missing evidence. Estimated net profit is not realized profit.',
         'Never instruct or claim signing, wallet access, transaction submission, or trade execution.',
+        'A NOT_CONFIGURED or missing-data specialist is an evidence gap, never a successful security clearance.',
+        'The deterministic supervisor verdict is authoritative; your commentary cannot upgrade it or authorize a transaction.',
         'Return only the requested JSON schema. Write summary, risks, and data gaps in Persian.',
       ].join(' '),
       input: [{
