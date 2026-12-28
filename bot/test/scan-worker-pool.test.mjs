@@ -11,6 +11,7 @@ test('scan pool scales naturally to all available tasks with no arbitrary eight-
   assert.equal(resolveScanConcurrency({ requested: '80', taskCount: 60 }), 60);
   assert.equal(resolveScanConcurrency({ requested: '24', taskCount: 60 }), 24);
   assert.equal(resolveScanConcurrency({ taskCount: 60, cpuCount: 2 }), 24);
+  assert.equal(resolveScanConcurrency({ taskCount: 60, cpuCount: 1 }), 24);
   assert.equal(resolveScanConcurrency({ taskCount: 10, cpuCount: 8 }), 10);
   assert.equal(resolveScanConcurrency({ requested: '10000', taskCount: 0 }), 0);
   assert.equal(resolveScanConcurrency({ requested: 'not-a-number', taskCount: 5 }), 5);

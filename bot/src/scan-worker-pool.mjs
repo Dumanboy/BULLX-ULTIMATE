@@ -15,7 +15,7 @@ export function resolveScanConcurrency({ requested, taskCount, cpuCount = 2, def
   if (!availableTasks) return 0;
   const cpu = positiveInteger(cpuCount, 2);
   const perCpu = positiveInteger(defaultPerCpu, 12);
-  const defaultWorkers = Math.max(12, cpu * perCpu);
+  const defaultWorkers = Math.max(24, cpu * perCpu);
   const target = positiveInteger(requested, defaultWorkers);
   return Math.min(availableTasks, target);
 }

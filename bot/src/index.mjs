@@ -430,6 +430,22 @@ async function runLoop() {
   await scanWorkerPool.start();
 }
 
+function publicScanWorkerStats() {
+  const stats = scanWorkerPool?.getStats();
+  if (!stats) return null;
+  return {
+    configuredWorkers: stats.configuredWorkers,
+    activeWorkerLimit: stats.activeWorkerLimit,
+    maxAvailableWorkers: stats.maxAvailableWorkers,
+    activeWorkers: stats.activeWorkers,
+    completedTasks: stats.completedTasks,
+    failedTasks: stats.failedTasks,
+    providerThrottleEvents: stats.providerThrottleEvents,
+    cooldownRemainingMs: stats.cooldownRemainingMs,
+    stopped: stats.stopped,
+  };
+}
+
 function safeStatus() {
   return {
     ...state,
@@ -516,7 +532,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
-      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, scanWorkers: scanWorkerPool?.getStats() || null, totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, configuredEngineCount: tradingEngineConfigStatus(process.env).filter((row) => row.configured).length, engineCount: tradingEngineConfigStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
+      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, scanWorkers: publicScanWorkerStats(), totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, configuredEngineCount: tradingEngineConfigStatus(process.env).filter((row) => row.configured).length, engineCount: tradingEngineConfigStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
       return;
     }
     if (req.method === 'GET' && (url.pathname === '/status' || url.pathname === '/analytics')) {
