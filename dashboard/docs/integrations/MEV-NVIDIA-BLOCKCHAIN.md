@@ -4,7 +4,7 @@
 
 The Base44 dashboard is the control plane. It owns the watchlist, user/admin authorization, risk policy, signal journal, Paper Mode evaluation and operator UI. It is not the long-running MEV worker and must not hold or use wallet private keys.
 
-The public claim endpoint is:
+The public claim endpoint is deployed in Base44 production:
 
 - `POST /api/public-routes/hunt/claim`
 - Body: `{"signalId":"<active-signal-id>"}`
@@ -13,32 +13,52 @@ The public claim endpoint is:
 - Public output is a strict projection of discovery fields. It excludes raw `intent_json`, user IDs, signer data and private configuration.
 - Claiming does not create an executable quote, authorize a wallet, sign a transaction or broadcast a transaction.
 
-The claim route is deliberately public and bounded. It validates content type, request size and signal ID, checks that the signal is still armed and unexpired, and uses an actor reservation to serialize competing callers. The signal remains in its existing workflow state; the reservation expires after at most 60 seconds.
+The claim route validates content type, request size and signal ID, checks that the signal is still armed and unexpired, and uses an actor reservation to serialize competing callers. The signal remains in its existing workflow state; the reservation expires after at most 60 seconds.
 
-## Upstream repository review
+## Existing Railway Cloud Monitor
+
+A persistent Railway service already exists:
+
+- Project: `BULLX Cloud Monitor`
+- Service: `bullx-cloud-monitor`
+- Source branch: `feat/manuel-flash-arb-runtime-preserve-nadir`
+- Start command: `npm start`
+- Health path: `/health`
+- Service domain: `bullx-cloud-monitor-production.up.railway.app`
+
+This service is the long-running Node monitor, not the Base44 Worker. It scans the existing authenticated BULLX quote API, reads Aave/Morpho capacity snapshots, maintains a quote journal, and can send Telegram alerts. It remains monitor-only and has no wallet private-key variable, signer or transaction broadcast path.
+
+## Upstream repository review and current integration
+
+### `NadirAliOfficial/flash-loan-arbitrage-bot`
+
+MIT-licensed Aave/Hardhat example with an ethers v5 scanner and Solidity executor. BULLX already contains `bot/src/nadir-arbitrage-adapter.mjs`, which maps its legacy DEX identifiers and route metadata into the authenticated BULLX quote-only pipeline. The upstream expected-profit estimate is not trusted as a quote, and its legacy signer and unaudited executor contract are deliberately excluded.
+
+Important repository hygiene finding: its public Git tree contains `.env`, `backend/.env`, logs, compiled artifacts and RPC fork cache files. These files are excluded from BULLX. The repository owner should audit the public files and git history and rotate any credentials that may have been committed. Never copy those files or credentials into BULLX.
 
 ### `mmarfinetz/arbitrage-bot`
 
 MIT-licensed TypeScript/Hardhat MEV project. Its published README describes Ethereum-focused regular arbitrage, Flashbots bundles, MEV-Share, WebSocket monitoring, scanner services, gas management, circuit breakers and a React monitoring UI.
 
-Recommended extraction candidates after file-level review:
+BULLX already implements an independent `flashloan/src/flashbots-bundle.js` module that builds bounded `eth_sendBundle`, `eth_callBundle` and `mev_sendBundle` requests, signs the Flashbots authentication header, and restricts relay URLs to official Flashbots endpoints. The client accepts already-signed transaction bytes only; submission is disabled in the live monitor.
 
-- Scanner and market discovery concepts.
-- Provider manager, batching/multicall and cache patterns.
-- Gas price manager and circuit breaker.
-- Flashbots / MEV-Share submission adapter for Ethereum only.
+The upstream `mmarfinetz` WebSocket/event-stream monitor is not yet ported or connected. Recommended extraction candidates after file-level review are its provider/batching/cache patterns, scanner ideas, gas manager and circuit breaker. Do not transplant its whole repository into the Base44 Worker. Keep MEV monitoring in a persistent Node service and port only reviewed, isolated modules.
 
-Do not transplant its whole repository into the Base44 Worker. It is a Node/TypeScript process with ethers v5 / Flashbots dependencies and persistent WebSocket operation. Keep it as a separate Node service and port only reviewed, isolated modules into the BULLX MEV engine.
+### Existing BULLX flash-loan layer
 
-### `NadirAliOfficial/flash-loan-arbitrage-bot`
+BULLX already contains its own `flashloan/` implementation, including `BullxMultiProviderFlashExecutor.sol`, the Uniswap V3 adapter, provider probes, economics module, Flashbots relay primitives, tests and example provider registry. Extend and audit this implementation instead of blindly replacing it with a second, incompatible ethers v5 executor.
 
-MIT-licensed Aave/Hardhat example with an ethers v5 scanner and Solidity executor. It demonstrates a simple Aave flash-loan callback and DEX routes, but its package declares no real test script. It is a reference implementation, not a production-ready executor.
+## NVIDIA NIM
 
-Important repository hygiene finding: its public Git tree contains `.env`, `backend/.env`, logs, compiled artifacts and RPC fork cache files. These files are excluded from BULLX. The repository owner should audit the public files and git history and rotate any credentials that may have been committed. Never copy those files or credentials into BULLX.
+An optional server-side adapter is prepared on GitHub branch `feat/bullx-nvidia-nim-provider` (draft PR #10). It calls NVIDIA NIM's OpenAI-compatible `/v1/chat/completions` endpoint for sanitized Telegram opportunity explanations, prefers NIM when configured, and falls back to the existing BULLX Worker AI endpoint when NIM is unconfigured or unavailable.
 
-### Existing BULLX integration
+It is not merged into the Railway service branch and no NVIDIA credentials are configured. The ChatGPT plugin search did not surface a dedicated NVIDIA plugin; NIM is integrated through its server API, not a ChatGPT plugin. NIM must remain analysis-only: it cannot supply executable quotes, prove lender capacity, override deterministic risk checks, authorize wallets, sign transactions or broadcast.
 
-BULLX already contains its own `flashloan/` implementation, including `BullxMultiProviderFlashExecutor.sol`, the Uniswap V3 adapter, provider probes, economics module, tests and an example provider registry. Extend and audit this implementation instead of blindly replacing it with a second, incompatible ethers v5 project.
+Required Railway secret variables:
+
+- `NVIDIA_NIM_BASE_URL`
+- `NVIDIA_NIM_API_KEY`
+- `NVIDIA_NIM_MODEL`
 
 ## Target production topology
 
@@ -46,7 +66,7 @@ BULLX already contains its own `flashloan/` implementation, including `BullxMult
 2. **Persistent MEV engine** — isolated Node service for WebSocket/pending-transaction monitoring, scanner orchestration, caching, batching, gas estimation and Flashbots/MEV-Share. Do not run this as a long-lived loop inside a Base44 request handler.
 3. **Flash-loan execution layer** — the existing BULLX multi-provider executor and chain-specific adapters. Aave is one provider, not the only possible provider. Every provider must have a verified chain-specific address, ABI, asset list, fee source and available liquidity check.
 4. **Blockchain adapter layer** — explicit chain ID, RPC health, token decimals, router allowlists, executable quotes, pool/provider capacity, gas and L1 data fees, simulation and transaction receipt reconciliation. Never treat market-discovery prices as executable quotes.
-5. **NVIDIA NIM AI layer** — optional server-to-server analysis/ranking service. NIM exposes OpenAI-compatible inference endpoints such as `/v1/chat/completions` and `/v1/models`. It may summarize market context, rank candidate routes and explain risk signals; it must not determine on-chain truth, override deterministic risk guards, create wallet permissions, sign transactions or decide that a transaction is profitable without verified quote and fee data.
+5. **NVIDIA NIM AI layer** — optional server-to-server analysis/ranking service. It may summarize market context, rank candidate routes and explain risk signals; it must not determine on-chain truth or execute transactions.
 6. **Observability** — structured redacted logs, request IDs, health probes, latency/error metrics, transaction status and realized P&L. Never log secrets, raw authorization headers, private keys or seed phrases.
 
 ## Required server-to-server boundary
@@ -61,25 +81,15 @@ BULLX already contains its own `flashloan/` implementation, including `BullxMult
 
 | Component | Status |
 | --- | --- |
-| Base44 Night Terminal dashboard | Implemented on `bullx-server-executor` |
-| Public signal claim API | Implemented; 60-second exclusive discovery lease |
-| BULLX multi-provider Solidity source | Present in repository; requires independent audit and deployment verification |
-| mmarfinetz MEV / Flashbots source | Reviewed at repository level; upstream is read-only to this GitHub connection; not yet ported or running |
-| Nadir Aave sample | Reviewed; not copied; unsafe repository hygiene excludes its env/log/cache/artifact files |
-| NVIDIA NIM | Integration contract designed; no NVIDIA ChatGPT plugin was available in plugin discovery; NIM endpoint and API credential not configured |
-| Persistent scheduler / Node worker | Not deployed |
+| Base44 Night Terminal dashboard | Deployed |
+| Public signal claim API | Deployed; 60-second exclusive discovery lease |
+| Railway Cloud Monitor | Existing service live; monitor-only |
+| Nadir Aave compatibility adapter | Connected to BULLX quote pipeline; quote-only |
+| BULLX Flashbots relay builders | Source and unit tests present; relay submission disabled |
+| mmarfinetz WebSocket/event-stream monitor | Reviewed; not yet ported or connected |
+| NVIDIA NIM adapter | Prepared in draft PR #10; not merged or configured |
+| BULLX multi-provider Solidity source | Present; requires independent audit and deployment verification |
 | Live transaction signing / broadcast | OFF / BLOCKED |
-
-## Configuration names (placeholders only)
-
-- `NVIDIA_NIM_BASE_URL`
-- `NVIDIA_NIM_API_KEY`
-- `NVIDIA_NIM_MODEL`
-- `BULLX_SCHEDULER_HMAC_SECRET`
-- `BULLX_RPC_ETHEREUM_URL`, `BULLX_RPC_BASE_URL`, `BULLX_RPC_ARBITRUM_URL`, `BULLX_RPC_BNB_URL`, `BULLX_RPC_POLYGON_URL`
-- Per-chain dedicated signer keys and verified executor addresses, stored only in server secrets.
-
-Do not send secret values in chat or commit them to GitHub. Configure them in Base44 Dashboard → Secrets and the selected Node service's secret manager.
 
 ## Source licenses and permissions
 

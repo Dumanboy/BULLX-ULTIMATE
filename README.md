@@ -93,3 +93,12 @@ The dashboard is currently **Paper Mode only**; live signing and transaction bro
 ## Public Claim and MEV / AI integration
 
 The Base44 dashboard now includes a public 60-second exclusive signal-claim API (discovery-only; no transaction authorization). The complete integration architecture and upstream security review are in [`dashboard/docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md`](dashboard/docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md). NVIDIA NIM is specified as an optional analysis-only service; persistent MEV/Flashbots execution remains a separate Node worker and live transaction signing remains blocked.
+
+
+## Existing Railway Cloud Monitor and upstream adapters
+
+The persistent Railway service `bullx-cloud-monitor` currently runs from [`feat/manuel-flash-arb-runtime-preserve-nadir`](https://github.com/Dumanboy/BULLX-ULTIMATE/tree/feat/manuel-flash-arb-runtime-preserve-nadir). That branch already contains the Nadir compatibility adapter (quote-only) and BULLX's independent Flashbots `eth_sendBundle` / `eth_callBundle` / `mev_sendBundle` builders. The mmarfinetz upstream WebSocket/event-stream monitor is not yet ported.
+
+An optional NVIDIA NIM Telegram explanation adapter is prepared in [draft PR #10](https://github.com/Dumanboy/BULLX-ULTIMATE/pull/10) on `feat/bullx-nvidia-nim-provider`; it is not merged or deployed to Railway. It uses NIM's OpenAI-compatible API and falls back to the existing BULLX AI route. Set `NVIDIA_NIM_BASE_URL`, `NVIDIA_NIM_API_KEY`, and `NVIDIA_NIM_MODEL` only in Railway Secrets after review.
+
+The full updated architecture and security review are in [`dashboard/docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md`](dashboard/docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md). Live transaction signing and broadcast remain disabled.
