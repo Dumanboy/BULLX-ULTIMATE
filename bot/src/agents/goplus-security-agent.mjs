@@ -36,6 +36,7 @@ export async function runGoPlusSecurityAgent({ task, opportunity, env = process.
     }
     const assessments = addresses.map((address) => {
       const row = payload.result[address] || payload.result[address.toLowerCase()] || {};
+      const has = (key) => row[key] !== undefined && row[key] !== null && row[key] !== '';
       const flags = [];
       if (yes(row.is_honeypot)) flags.push('HONEYPOT');
       if (yes(row.is_blacklisted)) flags.push('BLACKLISTED');
@@ -43,36 +44,35 @@ export async function runGoPlusSecurityAgent({ task, opportunity, env = process.
       if (yes(row.can_take_back_ownership)) flags.push('OWNER_CAN_RETAKE_OWNERSHIP');
       if (yes(row.hidden_owner)) flags.push('HIDDEN_OWNER');
       if (yes(row.is_mintable)) flags.push('MINTABLE');
+      if (has('is_open_source') && !yes(row.is_open_source)) flags.push('SOURCE_NOT_OPEN');
       const buyTax = Number(row.buy_tax);
       const sellTax = Number(row.sell_tax);
       if (Number.isFinite(sellTax) && sellTax > 10) flags.push('HIGH_SELL_TAX');
       return {
         address,
-        isOpenSource: row.is_open_source === undefined ? null : yes(row.is_open_source),
-        isProxy: row.is_proxy === undefined ? null : yes(row.is_proxy),
-        isHoneypot: row.is_honeypot === undefined ? null : yes(row.is_honeypot),
-        isBlacklisted: row.is_blacklisted === undefined ? null : yes(row.is_blacklisted),
-        isMintable: row.is_mintable === undefined ? null : yes(row.is_mintable),
+        isOpenSource: has('is_open_source') ? yes(row.is_open_source) : null,
+        isProxy: has('is_proxy') ? yes(row.is_proxy) : null,
+        isHoneypot: has('is_honeypot') ? yes(row.is_honeypot) : null,
+        isBlacklisted: has('is_blacklisted') ? yes(row.is_blacklisted) : null,
+        isMintable: has('is_mintable') ? yes(row.is_mintable) : null,
         buyTax: Number.isFinite(buyTax) ? buyTax : null,
         sellTax: Number.isFinite(sellTax) ? sellTax : null,
         holderCount: row.holder_count ? String(row.holder_count).slice(0, 24) : null,
+        fieldsPresent: ['is_honeypot', 'is_blacklisted', 'is_open_source', 'is_mintable'].filter(has),
         flags,
       };
-    }).filter((row) => row.flags.length || row.isOpenSource !== null || row.isHoneypot !== null);
-    if (!assessments.length) {
-      return agentResult('GOPLUS_SECURITY', 'INCOMPLETE_COVERAGE', {
-        chainId, tokenCount: addresses.length,
-        reason: 'No usable per-token security fields were returned; this is not a clean security result.',
-      });
-    }
+    });
     const flags = [...new Set(assessments.flatMap((item) => item.flags))];
     const critical = flags.some((flag) => ['HONEYPOT', 'BLACKLISTED', 'CANNOT_SELL_ALL'].includes(flag));
-    return agentResult('GOPLUS_SECURITY', critical ? 'HIGH_RISK' : flags.length ? 'REVIEW' : 'ASSESSED_NO_FLAGGED_RISK', {
+    const coverageComplete = assessments.length === addresses.length && assessments.every((row) => row.fieldsPresent.length === 4);
+    const status = critical ? 'HIGH_RISK' : !coverageComplete ? 'INCOMPLETE_COVERAGE' : flags.length ? 'REVIEW' : 'ASSESSED_NO_FLAGGED_RISK';
+    return agentResult('GOPLUS_SECURITY', status, {
       chainId,
       tokenAssessments: assessments,
+      coverageComplete,
       riskFlags: flags,
       highRisk: critical,
-      note: 'Automated token-security screening is a signal, not a substitute for source review or a transaction-level sell simulation.',
+      note: coverageComplete ? 'Automated token-security screening is a signal, not a substitute for source review or a transaction-level sell simulation.' : 'Required security fields were missing for one or more tokens. Missing fields are not a clean result.'
     });
   } catch (error) {
     return agentResult('GOPLUS_SECURITY', 'DEGRADED', {
