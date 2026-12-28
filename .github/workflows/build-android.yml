@@ -34,7 +34,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.16.0
+    name: Build and verify BULLX Android 1.16.1
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -517,7 +517,7 @@ jobs:
           print("BULLX_BOT_WALLET_TRANSFER_VERIFY_OK")
           PY
 
-      - name: Replace AI Assistant with the BULLX General Operator (1.16.0)
+      - name: Apply BULLX General Operator and remove WalletConnect/Live Scan (1.16.1)
         shell: bash
         run: |
           set -euo pipefail
@@ -535,7 +535,7 @@ jobs:
           print("BULLX_GENERAL_OPERATOR_ANDROID_SOURCE_OK")
           PY
 
-      - name: Set BULLX Android release metadata to 1.16.0
+      - name: Set BULLX Android release metadata to 1.16.1
         shell: bash
         run: |
           set -euo pipefail
@@ -547,8 +547,8 @@ jobs:
           old_code = "versionCode = 42"
           if source.count(old_name) != 1 or source.count(old_code) != 1:
               raise SystemExit("Expected source metadata 1.15.2 / code 42 exactly once")
-          source = source.replace(old_name, 'versionName = "1.16.0"', 1)
-          source = source.replace(old_code, "versionCode = 43", 1)
+          source = source.replace(old_name, 'versionName = "1.16.1"', 1)
+          source = source.replace(old_code, "versionCode = 44", 1)
           path.write_text(source)
           print("BULLX_RELEASE_VERSION_1_16_0_OK")
           PY
@@ -594,7 +594,7 @@ jobs:
       - name: Retain MobSFScan results
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-MobSFScan-1.16.0
+          name: BULLX-Android-MobSFScan-1.16.1
           path: ${{ runner.temp }}/mobsfscan.sarif
           if-no-files-found: error
           retention-days: 30
@@ -602,7 +602,7 @@ jobs:
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.16.0
+          name: BULLX-Android-Source-1.16.1
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -732,7 +732,7 @@ jobs:
           APK=project/android/app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='43' versionName='1.16.0'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='44' versionName='1.16.1'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           if grep -q "application-debuggable" <<< "$BADGING"; then
@@ -742,7 +742,7 @@ jobs:
           SIGNATURE="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK")"
           grep -F "CN=BULLX Android Release" <<< "$SIGNATURE"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.16.0-universal-release.apk
+          cp "$APK" dist/BULLX-Android-v1.16.1-universal-release.apk
           printf '%s\n' "$SIGNATURE" > dist/BULLX-Android-Release-Certificate.txt
 
       - name: Generate SHA-256 checksum
@@ -751,7 +751,7 @@ jobs:
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.16.0
+          name: BULLX-Android-v1.16.1
           path: dist/*
           if-no-files-found: error
           retention-days: 90
