@@ -2,7 +2,7 @@ const MAX_CONTEXT_CHARS = 5_500;
 
 function safeText(value, maxLength = 180) {
   return typeof value === 'string'
-    ? value.replace(/[\\u0000-\\u001f]/g, ' ').slice(0, maxLength)
+    ? value.replace(/[\u0000-\u001f]/g, ' ').slice(0, maxLength)
     : null;
 }
 
@@ -38,7 +38,8 @@ function getChatCompletionsUrl(baseUrl) {
   if (url.username || url.password || url.search || url.hash) {
     throw new TypeError('NVIDIA_NIM_BASE_URL must not contain credentials, query parameters or fragments');
   }
-  const normalized = url.toString().replace(/\\/+$/, '');
+  let normalized = url.toString();
+  while (normalized.endsWith('/')) normalized = normalized.slice(0, -1);
   return normalized.endsWith('/v1')
     ? normalized + '/chat/completions'
     : normalized + '/v1/chat/completions';
