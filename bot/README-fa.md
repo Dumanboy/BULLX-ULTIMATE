@@ -56,6 +56,47 @@
 | New-pool radar | خاموش | ایندکسر رویداد Factory و کنترل honeypot/sell-test متصل نیست |
 | Historical replay | فعال روی نمونه‌های ذخیره‌شده | بازپخش Quote است؛ Fill یا P/L تحقق‌یافته نیست |
 
+## تیم هفت‌ایجنتی شکارچی BULLX 1.18.0
+
+موتور Cloud Monitor برای نامزدهایی اجرا می‌شود که ابتدا از فیلترهای قطعی موجود عبور کرده‌اند: راهبرد/metadata معتبر، سود خالص تخمینی مثبت و ظرفیت تأییدشدهٔ وام‌دهنده. سپس شش متخصص موازی + مدیر مرکزی نتیجه را بررسی می‌کنند.
+
+| ایجنت | وظیفه | نیاز اتصال |
+|---|---|---|
+| Hummingbot Scout | مقایسهٔ bid/ask کش‌شده در Connectorهای Hummingbot | `HUMMINGBOT_API_URL`, `HUMMINGBOT_API_USER`, `HUMMINGBOT_API_PASS` |
+| 0x Quote Auditor | قیمت مستقل indicative برای chain/token/amount دقیق | `ZEROX_API_KEY` |
+| GoPlus Security | Honeypot، blacklist، فروش، مالکیت و tax | API عمومی GoPlus؛ `GOPLUS_ACCESS_TOKEN` اختیاری |
+| Forta Watcher | هشدارهای تهدید ۶۰ دقیقهٔ اخیر روی آدرس‌های قرارداد | اشتراک یا trial و `FORTA_API_KEY` الزامی |
+| Tenderly Simulator | شبیه‌سازی transaction payload واقعی | `TENDERLY_NODE_RPC_URL` یا account/project/access key؛ payload واقعی نیز لازم است |
+| MEV Guardian | base fee، tip median و p90 از `eth_feeHistory` | RPC عمومی BULLX به‌عنوان fallback؛ RPC اختصاصی اختیاری |
+| BULLX AI Supervisor | جمع‌بندی قطعی و توضیح فارسی توسط AI | BULLX Worker AI؛ OpenAI و NVIDIA NIM اختیاری |
+
+نتیجهٔ deterministic supervisor:
+- `REJECT`: GoPlus با پرچم بحرانی، Forta Critical یا Tenderly Revert.
+- `REVIEW`: هشدار متوسط/بالا، GoPlus Review، فشار بالای MEV، داده ناقص، اعتبارنامهٔ مفقود یا نبود transaction payload.
+- `MONITOR_ONLY`: هیچ هشدار/شکاف فعالی در شواهد برگشتی دیده نشده؛ این نتیجه مجوز معامله یا گواهی امنیت نیست.
+
+تمام Agentها و Supervisor با `executionEnabled=false` و `executionAuthorized=false` خروجی می‌دهند. Hummingbot فقط connector/ticker می‌خواند، 0x فقط /price indicative را صدا می‌زند، Forta/GoPlus فقط هشدار/امنیت را می‌خوانند، Tenderly فقط payload داده‌شده را simulate می‌کند، و MEV Guardian فقط fee history را می‌خواند. هیچ Agent سفارش، bundle، تراکنش یا کلید خصوصی را امضا/ارسال نمی‌کند.
+
+پیکربندی‌ها را فقط در Railway → Service → Variables/Secrets ثبت کن:
+- Hummingbot: `HUMMINGBOT_API_URL`, `HUMMINGBOT_API_USER`, `HUMMINGBOT_API_PASS`; اختیاری `HUMMINGBOT_CONNECTORS`. API را از طریق Tailscale/private networking در دسترس نگه دار.
+- 0x: `ZEROX_API_KEY`; اختیاری `ZEROX_TAKER_ADDRESS` (برای indicative price لازم نیست).
+- GoPlus: `GOPLUS_ACCESS_TOKEN` اختیاری؛ `GOPLUS_ENABLED=false` برای غیرفعالسازی.
+- Forta: `FORTA_API_KEY` الزامی برای subscription/trial؛ `FORTA_ENABLED=false` برای غیرفعالسازی.
+- Tenderly: `TENDERLY_NODE_RPC_URL` یا سه مقدار `TENDERLY_ACCOUNT_SLUG`, `TENDERLY_PROJECT_SLUG`, `TENDERLY_ACCESS_KEY`.
+- MEV: `MEV_RPC_URL` یا overrideهای `MEV_RPC_URL_ETHEREUM`, `MEV_RPC_URL_BSC`, `MEV_RPC_URL_ARBITRUM`, `MEV_RPC_URL_BASE`, `MEV_RPC_URL_OPTIMISM`, `MEV_RPC_URL_POLYGON`.
+- Token metadata اضافی: `BULLX_AGENT_TOKEN_REGISTRY_JSON` با ساختار chainId → symbol → address/decimals. شش شبکهٔ فعلی و tokenهای فعلی BULLX در کد پیش‌فرض تعریف شده‌اند.
+
+وضعیت فعلی در محیط تازه:
+- GoPlus، MEV Guardian و Supervisor از مسیرهای موجود BULLX/عمومی آمادهٔ اجرا هستند؛ نتیجهٔ واقعی هر درخواست همچنان به دسترس‌پذیری provider وابسته است.
+- Hummingbot، 0x، Forta و Tenderly تا ثبت Secret/دسترسی لازم `NOT_CONFIGURED` می‌مانند.
+- Tenderly بدون calldata معتبر `AWAITING_EXECUTION_PAYLOAD` می‌دهد؛ Quote هرگز به‌عنوان Transaction simulation جا زده نمی‌شود.
+
+API:
+- `GET /agents`: وضعیت فعلی هفت Agent و شمارندهٔ run/reject.
+- `GET /health`: شمارندهٔ agentCount/agentRuns/agentRejected.
+- `GET /integrations`: agentTeam و provider registry.
+- `GET /status`: وضعیت کامل و آخرین فرصت‌ها؛ فقط با BOT_CONTROL_TOKEN.
+
 ## رجیستری یکپارچهٔ ارائه‌دهندگان
 
 رجیستری `flashloan/src/provider-catalog.js` منبع مرجع برای نوع پروتکل، callback، read API، گروه endpoint، معنای ظرفیت و وضعیت deployment/audit است. Cloud Monitor آن را از `bot/src/flashloan-provider-status.mjs` مصرف می‌کند. API جدید `GET /providers` و پاسخ‌های `/status` و `/integrations` همین رجیستری را نمایش می‌دهند.
