@@ -20,7 +20,7 @@ export async function runZeroXQuoteAuditor({ task, opportunity, env = process.en
       buyTokenConfigured: Boolean(buy.address && buy.decimals !== null),
       amountConfigured: Boolean(sellAmount),
       takerConfigured: Boolean(taker),
-      reason: 'A supported chain ID, token addresses/decimals and exact base-unit sell amount are required. The 0x taker is optional for indicative pricing.'
+      reason: 'A supported chain ID, token addresses/decimals and exact base-unit sell amount are required. The 0x taker is optional for indicative pricing.',
       mode: 'INDICATIVE_PRICE_ONLY',
     });
   }
