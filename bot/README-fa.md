@@ -71,7 +71,7 @@
 | BULLX AI Supervisor | جمع‌بندی قطعی و توضیح فارسی توسط AI | BULLX Worker AI؛ OpenAI و NVIDIA NIM اختیاری |
 
 نتیجهٔ deterministic supervisor:
-- `REJECT`: GoPlus با پرچم بحرانی، رویداد امنیتی RPC یا Tenderly Revert.
+- `REJECT`: GoPlus با پرچم بحرانی یا Tenderly Revert. رویدادهای امنیتی RPC باعث `REVIEW` می‌شوند، نه رد قطعی خودکار.
 - `REVIEW`: هشدار متوسط/بالا، GoPlus Review، فشار بالای MEV، داده ناقص، اعتبارنامهٔ مفقود یا نبود transaction payload.
 - `MONITOR_ONLY`: هیچ هشدار/شکاف فعالی در شواهد برگشتی دیده نشده؛ این نتیجه مجوز معامله یا گواهی امنیت نیست.
 

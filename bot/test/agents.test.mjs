@@ -301,7 +301,7 @@ test('Agent team status lists exactly seven named agents', () => {
   assert.equal(status.length, 7);
   assert.ok(status.some((row) => row.id === 'BULLX_AI_SUPERVISOR'));
   assert.ok(status.some((row) => row.id === 'GOPLUS_SECURITY' && row.status === 'READY_PUBLIC_API'));
-  assert.ok(status.some((row) => row.id === 'RPC_THREAT_WATCHER' && row.status === 'NOT_CONFIGURED'));
+  assert.ok(status.some((row) => row.id === 'RPC_THREAT_WATCHER' && row.status === 'READY_PUBLIC_RPC_FALLBACK'));
 });
 
 test('BULLX AI fallback receives only sanitized agent evidence and the deterministic verdict', async () => {
