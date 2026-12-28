@@ -277,6 +277,21 @@ test('Supervisor does not treat an unconfigured or incomplete specialist as secu
   assert.equal(missing.executionAuthorized, false);
 });
 
+test('Supervisor reaches MONITOR_ONLY only when all six specialists return complete evidence', () => {
+  const result = superviseAgentEvidence({
+    HUMMINGBOT_SCOUT: { status: 'OBSERVED' },
+    ZEROX_QUOTE_AUDITOR: { status: 'INDICATIVE_QUOTE' },
+    GOPLUS_SECURITY: { status: 'ASSESSED_NO_FLAGGED_RISK' },
+    FORTA_WATCHER: { status: 'NO_RECENT_ALERTS' },
+    TENDERLY_SIMULATOR: { status: 'SIMULATED_SUCCESS' },
+    MEV_GUARDIAN: { status: 'FEE_WINDOW_OBSERVED' },
+  });
+  assert.equal(result.status, 'MONITOR_ONLY');
+  assert.equal(result.evidenceCoveragePercent, 100);
+  assert.equal(result.executionAuthorized, false);
+  assert.equal(result.hardRiskGate, 'NO_CRITICAL_FLAG_IN_COMPLETED_EVIDENCE');
+});
+
 test('Supervisor requires review for medium Forta alerts and GoPlus review flags', () => {
   const medium = superviseAgentEvidence({ FORTA_WATCHER: { status: 'ALERTS_FOUND', mediumCount: 1 } });
   const tokenReview = superviseAgentEvidence({ GOPLUS_SECURITY: { status: 'REVIEW' } });
