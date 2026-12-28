@@ -14,6 +14,7 @@ import { scoreOpportunityIntelligence } from './opportunity-intelligence.mjs';
 import { buildWorkerApiHeaders } from './worker-auth.mjs';
 import { flashloanProviderStatus } from './flashloan-provider-status.mjs';
 import { probeTradingEngineIntegrations, tradingEngineConfigStatus, tradingEngineSummary } from './engine-integrations.mjs';
+import { authorizeAndParseAgentAnalysis } from './agent-analysis-request.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
@@ -406,6 +407,31 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
+async function readJsonBody(req, maxBytes = 24 * 1024) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > maxBytes) {
+      const error = new Error('Request too large');
+      error.status = 413;
+      throw error;
+    }
+    chunks.push(buffer);
+  }
+  try {
+    const raw = Buffer.concat(chunks).toString('utf8');
+    const value = JSON.parse(raw || '{}');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid JSON object');
+    return value;
+  } catch {
+    const error = new Error('Invalid JSON');
+    error.status = 400;
+    throw error;
+  }
+}
+
 function authorizedControl(req) {
   const supplied = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!CONTROL_TOKEN || supplied.length !== CONTROL_TOKEN.length) return false;
@@ -471,6 +497,76 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/strategies') {
       sendJson(res, 200, { mode: 'MONITOR_ONLY', strategies: strategyRegistry() });
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/analyze') {
+      if (!INTERNAL_SERVICE_TOKEN) {
+        sendJson(res, 503, { error: 'Internal analysis authentication is not configured' });
+        return;
+      }
+      let payload;
+      try {
+        payload = await readJsonBody(req);
+      } catch (error) {
+        sendJson(res, error.status || 400, { error: error.status === 413 ? 'Request too large' : 'Invalid JSON' });
+        return;
+      }
+      const authorized = authorizeAndParseAgentAnalysis({
+        suppliedToken: req.headers['x-bullx-internal-service-token'],
+        expectedToken: INTERNAL_SERVICE_TOKEN,
+        payload,
+      });
+      if (!authorized.ok) {
+        sendJson(res, authorized.status, { error: authorized.error });
+        return;
+      }
+      try {
+        const { task, opportunity, event, includeAi } = authorized.value;
+        const agentTeam = await runBullxAgentTeam({
+          task,
+          opportunity,
+          event,
+          apiRequest,
+          env: process.env,
+          includeAi: includeAi && BOT_AI_TELEGRAM_BRIEF,
+        });
+        state.totalAgentRuns += 1;
+        if (agentTeam.verdict === 'REJECT') state.totalAgentRejected += 1;
+        if (agentTeam.supervisor?.aiProvider && agentTeam.supervisor.aiProvider !== 'DETERMINISTIC_ONLY') {
+          state.totalAiReviews += 1;
+        }
+        const assessment = {
+          source: 'BULLX_CLOUD_MONITOR',
+          trigger: 'AUTHENTICATED_ANDROID_SCAN',
+          ...agentTeam,
+          executionAuthorized: false,
+          liveExecutionEnabled: false,
+        };
+        state.recentOpportunities.unshift({
+          ...(event || {}),
+          chain: task.chain,
+          pair: opportunity.pair || (task.tokenIn + '/' + task.tokenOut),
+          status: 'AGENT_ASSESSMENT_NOT_EXECUTED',
+          agentTeam: assessment,
+        });
+        state.recentOpportunities = state.recentOpportunities.slice(0, 25);
+        log('android_scan_agent_assessment', {
+          chain: task.chain,
+          pair: opportunity.pair || (task.tokenIn + '/' + task.tokenOut),
+          verdict: agentTeam.verdict,
+          executionAuthorized: false,
+        });
+        sendJson(res, 200, assessment);
+      } catch (error) {
+        log('android_scan_agent_assessment_failed', { error: String(error?.message || error).slice(0, 180) });
+        sendJson(res, 502, {
+          source: 'BULLX_CLOUD_MONITOR',
+          status: 'AGENT_ANALYSIS_FAILED',
+          error: 'Agent analysis is temporarily unavailable',
+          executionAuthorized: false,
+          liveExecutionEnabled: false,
+        });
+      }
       return;
     }
     if (req.method === 'POST' && (url.pathname === '/control/pause' || url.pathname === '/control/resume')) {
