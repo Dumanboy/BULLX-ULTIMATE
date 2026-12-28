@@ -24,7 +24,7 @@ export async function runZeroXQuoteAuditor({ task, opportunity, env = process.en
       mode: 'INDICATIVE_PRICE_ONLY',
     });
   }
-  if (!/^0x[a-fA-F0-9]{40}$/.test(taker)) {
+  if (taker && !/^0x[a-fA-F0-9]{40}$/.test(taker)) {
     return agentResult('ZEROX_QUOTE_AUDITOR', 'INVALID_TAKER_ADDRESS', { reason: 'Configured 0x taker is not a valid EVM address.' });
   }
 
