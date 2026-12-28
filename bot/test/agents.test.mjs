@@ -116,7 +116,7 @@ test('GoPlus marks a honeypot token as a high-risk result', async () => {
         message: 'OK',
         result: {
           '0x55d398326f99059ff775485246999027b3197955': { is_honeypot: '1', buy_tax: '0', sell_tax: '99' },
-          '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d': { is_open_source: '1', is_honeypot: '0', buy_tax: '0', sell_tax: '0' },
+          '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d': { is_open_source: '1', is_honeypot: '0', is_blacklisted: '0', is_mintable: '0', buy_tax: '0', sell_tax: '0' },
         },
       });
     },
@@ -126,6 +126,19 @@ test('GoPlus marks a honeypot token as a high-risk result', async () => {
   assert.equal(result.highRisk, true);
   assert.ok(result.riskFlags.includes('HONEYPOT'));
   assert.equal(result.executionEnabled, false);
+});
+
+test('GoPlus reports incomplete coverage instead of a clean result when required fields are missing', async () => {
+  const result = await runGoPlusSecurityAgent({
+    task, opportunity, env: {},
+    fetchImpl: async () => response({ code: 1, result: {
+      '0x55d398326f99059ff775485246999027b3197955': { is_open_source: '1' },
+      '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d': { is_open_source: '1' },
+    } }),
+  });
+  assert.equal(result.status, 'INCOMPLETE_COVERAGE');
+  assert.equal(result.coverageComplete, false);
+  assert.equal(result.highRisk, false);
 });
 
 test('GoPlus includes an optional access token only in the server-side Authorization header', async () => {
