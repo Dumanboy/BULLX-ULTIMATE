@@ -45,3 +45,14 @@ The Persian integration map is in [docs/PLUGIN_INTEGRATION_ARCHITECTURE_FA.md](d
 - All provider entries keep `liveExecutionEnabled=false`. A read API or source-level callback is not proof of executable lender capacity, a deployed BULLX executor, or a successful transaction.
 - ChatGPT connectors such as Aave, CoinMarketCap, CoinMarketCal, copy.top and LedgerBrain can support research and reviews in this workspace. They are not imported as app runtime SDKs; direct app use requires the provider's own API contract and server-side credentials.
 
+## BULLX Seven-Agent Hunter (Cloud Monitor 1.14.0)
+
+The Persian implementation guide is in [docs/BULLX_SEVEN_AGENT_ARCHITECTURE_FA.md](docs/BULLX_SEVEN_AGENT_ARCHITECTURE_FA.md).
+
+- Hummingbot Scout, 0x Quote Auditor, GoPlus Security, Forta Watcher, Tenderly Simulator and MEV Guardian run as separate read-only specialists.
+- BULLX AI Supervisor returns a deterministic `REJECT`, `REVIEW` or `MONITOR_ONLY` verdict, then optionally appends sanitized Persian commentary from the BULLX AI gateway / OpenAI Responses / NVIDIA NIM.
+- `GET /agents` exposes the seven agent connection statuses and counters. `/health`, `/integrations` and protected `/status` include agent-team status.
+- Hummingbot, 0x, Forta and Tenderly require provider credentials; Forta GraphQL alert API requires an active subscription or trial and an API key. GoPlus and MEV Guardian have read-only public-source paths subject to provider availability.
+- Each service secret must be set in Railway Variables/Secrets. Never put API credentials in Android, GitHub source, logs or chat.
+- The agents do not place orders or sign/submit transactions. Tenderly only simulates a supplied transaction payload; MEV Guardian only reads fee history. The deterministic supervisor never lets AI override a risk verdict.
+
