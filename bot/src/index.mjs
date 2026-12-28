@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { availableParallelism } from 'node:os';
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -15,13 +16,15 @@ import { buildWorkerApiHeaders } from './worker-auth.mjs';
 import { flashloanProviderStatus } from './flashloan-provider-status.mjs';
 import { probeTradingEngineIntegrations, tradingEngineConfigStatus, tradingEngineSummary } from './engine-integrations.mjs';
 import { authorizeAndParseAgentAnalysis } from './agent-analysis-request.mjs';
+import { createChainAwareTaskPicker, createScanWorkerPool, resolveScanConcurrency } from './scan-worker-pool.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
 const DEVICE_ID = process.env.BULLX_DEVICE_ID || '';
 const INTERNAL_SERVICE_TOKEN = process.env.BULLX_INTERNAL_SERVICE_TOKEN || '';
 const PORT = Number(process.env.PORT || 8080);
-const SCAN_INTERVAL_MS = Math.max(15_500, Number(process.env.BOT_SCAN_INTERVAL_MS || 16_000));
+const SCAN_INTERVAL_MS = Math.max(250, Number(process.env.BOT_SCAN_INTERVAL_MS || 750));
+const SCAN_WORKERS_PER_CPU = Math.max(1, Number(process.env.BOT_SCAN_WORKERS_PER_CPU || 12));
 const CAPACITY_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_CAPACITY_REFRESH_MS || 600_000));
 const MIN_NET_USD = Math.max(0, Number(process.env.BOT_MIN_NET_PROFIT_USD || 0.5));
 const MIN_NET_PERCENT = Math.max(0, Number(process.env.BOT_MIN_NET_PROFIT_PERCENT || 0.1));
@@ -96,10 +99,11 @@ const state = {
   paused: !BOT_ENABLED,
 };
 const capacityRefreshAt = new Map();
+const capacityRefreshInFlight = new Map();
 const alertCooldowns = new Map();
 let hourlyAlerts = [];
 let tasks = [];
-let taskCursor = 0;
+let scanWorkerPool = null;
 let loopStarted = false;
 
 function log(event, details = {}) {
@@ -149,23 +153,30 @@ async function refreshProviderSnapshot(chain) {
   const now = Date.now();
   const last = capacityRefreshAt.get(chain) || 0;
   if (now - last < CAPACITY_REFRESH_MS) return state.providerSnapshots[chain] || null;
-  const results = await Promise.allSettled([
-    connector.getFlashLiquidity(chain),
-    connector.getProviderSnapshot(chain),
-  ]);
-  const snapshot = {
-    checkedAt: new Date().toISOString(),
-    aave: results[0].status === 'fulfilled' ? results[0].value : { error: String(results[0].reason?.message || results[0].reason) },
-    providers: results[1].status === 'fulfilled' ? results[1].value : { error: String(results[1].reason?.message || results[1].reason) },
-  };
-  state.providerSnapshots[chain] = snapshot;
-  capacityRefreshAt.set(chain, now);
-  log('provider_capacity_refresh', {
-    chain,
-    aaveStatus: snapshot.aave?.mode || (snapshot.aave?.error ? 'ERROR' : 'UNKNOWN'),
-    providersStatus: snapshot.providers?.mode || (snapshot.providers?.error ? 'ERROR' : 'UNKNOWN'),
-  });
-  return snapshot;
+  const inFlight = capacityRefreshInFlight.get(chain);
+  if (inFlight) return inFlight;
+  const pending = (async () => {
+    const results = await Promise.allSettled([
+      connector.getFlashLiquidity(chain),
+      connector.getProviderSnapshot(chain),
+    ]);
+    const snapshot = {
+      checkedAt: new Date().toISOString(),
+      aave: results[0].status === 'fulfilled' ? results[0].value : { error: String(results[0].reason?.message || results[0].reason) },
+      providers: results[1].status === 'fulfilled' ? results[1].value : { error: String(results[1].reason?.message || results[1].reason) },
+    };
+    state.providerSnapshots[chain] = snapshot;
+    capacityRefreshAt.set(chain, Date.now());
+    log('provider_capacity_refresh', {
+      chain,
+      aaveStatus: snapshot.aave?.mode || (snapshot.aave?.error ? 'ERROR' : 'UNKNOWN'),
+      providersStatus: snapshot.providers?.mode || (snapshot.providers?.error ? 'ERROR' : 'UNKNOWN'),
+    });
+    return snapshot;
+  })();
+  capacityRefreshInFlight.set(chain, pending);
+  try { return await pending; }
+  finally { capacityRefreshInFlight.delete(chain); }
 }
 
 function sendTelegramMessage(message) {
@@ -327,44 +338,112 @@ async function scanOneTask(task) {
 async function runLoop() {
   if (loopStarted) return;
   loopStarted = true;
-  while (true) {
+  while (!tasks.length) {
     state.lastHeartbeat = new Date().toISOString();
     if (state.paused) {
       state.status = 'paused';
       await sleep(5_000);
       continue;
     }
-    if (!tasks.length) {
-      try { await loadScanOptions(); }
-      catch (error) {
-        state.status = 'configuration_error';
-        state.lastError = String(error?.message || error).slice(0, 240);
-        log('configuration_error', { error: state.lastError });
-        await sleep(30_000);
-        continue;
-      }
+    try { await loadScanOptions(); }
+    catch (error) {
+      state.status = 'configuration_error';
+      state.lastError = String(error?.message || error).slice(0, 240);
+      log('configuration_error', { error: state.lastError });
+      await sleep(30_000);
     }
-    const task = tasks[taskCursor % tasks.length];
-    taskCursor = (taskCursor + 1) % tasks.length;
-    state.taskIndex = taskCursor;
-    const started = Date.now();
-    state.status = 'scanning';
-    state.currentTask = task;
-    try {
+  }
+
+  const taskCount = tasks.length;
+  const chainCounts = new Map();
+  for (const task of tasks) chainCounts.set(task.chain, (chainCounts.get(task.chain) || 0) + 1);
+  const maxTasksPerChain = Math.max(1, ...chainCounts.values());
+  const initialWorkers = resolveScanConcurrency({
+    requested: process.env.BOT_SCAN_WORKERS,
+    taskCount,
+    cpuCount: availableParallelism(),
+    defaultPerCpu: SCAN_WORKERS_PER_CPU,
+  });
+  const taskPicker = createChainAwareTaskPicker(() => tasks, { maxPerChain: maxTasksPerChain });
+  scanWorkerPool = createScanWorkerPool({
+    concurrency: initialWorkers,
+    maxConcurrency: taskCount,
+    minConcurrency: Math.min(taskCount, Math.max(1, Math.trunc(Number(process.env.BOT_SCAN_WORKERS_MIN || 1)))),
+    intervalMs: SCAN_INTERVAL_MS,
+    idlePollMs: 100,
+    backoffMs: Math.max(1_000, Number(process.env.BOT_SCAN_BACKOFF_MS || 2_000)),
+    successesToGrow: Math.max(5, Number(process.env.BOT_SCAN_SCALE_UP_AFTER || 20)),
+    getNextTask: async () => {
+      if (state.paused) {
+        state.status = 'paused';
+        return null;
+      }
+      return taskPicker.next();
+    },
+    releaseTask: (claim) => taskPicker.release(claim),
+    executeTask: async (claim, workerId) => {
+      const task = claim.task;
+      state.taskIndex = (state.taskIndex + 1) % taskCount;
+      state.currentTask = { ...task, workerId };
+      state.status = 'scanning';
+      state.lastHeartbeat = new Date().toISOString();
       await refreshProviderSnapshot(task.chain);
       await scanOneTask(task);
-      state.status = 'active';
       state.lastError = null;
-    } catch (error) {
+    },
+    onWorkerStart: (workerId, claim, activeWorkers) => {
+      state.lastHeartbeat = new Date().toISOString();
+      state.status = state.paused ? 'paused' : 'scanning';
+      state.currentTask = { ...claim.task, workerId, activeWorkers };
+    },
+    onWorkerFinish: (_workerId, _claim, activeWorkers) => {
+      state.lastHeartbeat = new Date().toISOString();
+      if (!state.paused) state.status = activeWorkers > 0 ? 'scanning' : 'active';
+    },
+    onTaskError: (error, claim, workerId) => {
       state.lastError = String(error?.message || error).slice(0, 240);
-      state.status = error.status === 401 || error.status === 403 ? 'authorization_error' : 'degraded';
-      log('scan_failed', { chain: task.chain, pair: task.pair, status: error.status || null, error: state.lastError });
-      if (error.status === 401 || error.status === 403) state.paused = true;
-    }
-    state.lastHeartbeat = new Date().toISOString();
-    const wait = Math.max(0, SCAN_INTERVAL_MS - (Date.now() - started));
-    if (wait) await sleep(wait);
-  }
+      const authFailure = error.status === 401 || error.status === 403;
+      state.status = authFailure ? 'authorization_error' : (error.status === 429 ? 'rate_limited' : 'degraded');
+      log('scan_failed', {
+        workerId,
+        chain: claim?.task?.chain || null,
+        pair: claim?.task?.pair || null,
+        status: error.status || null,
+        retryAfter: error.retryAfter || null,
+        error: state.lastError,
+      });
+      if (authFailure) state.paused = true;
+    },
+    onConcurrencyChange: ({ previous, current, maxWorkers, reason }) => {
+      log('scan_worker_concurrency_changed', { previous, current, maxWorkers, reason });
+    },
+  });
+  log('scan_worker_pool_started', {
+    configuredWorkers: initialWorkers,
+    maxAvailableWorkers: taskCount,
+    maxTasksPerChain,
+    chains: state.chains.length,
+    taskCount,
+    scanIntervalMs: SCAN_INTERVAL_MS,
+    scaling: 'ADAPTIVE_PROVIDER_BACKPRESSURE',
+  });
+  await scanWorkerPool.start();
+}
+
+function publicScanWorkerStats() {
+  const stats = scanWorkerPool?.getStats();
+  if (!stats) return null;
+  return {
+    configuredWorkers: stats.configuredWorkers,
+    activeWorkerLimit: stats.activeWorkerLimit,
+    maxAvailableWorkers: stats.maxAvailableWorkers,
+    activeWorkers: stats.activeWorkers,
+    completedTasks: stats.completedTasks,
+    failedTasks: stats.failedTasks,
+    providerThrottleEvents: stats.providerThrottleEvents,
+    cooldownRemainingMs: stats.cooldownRemainingMs,
+    stopped: stats.stopped,
+  };
 }
 
 function safeStatus() {
@@ -378,6 +457,17 @@ function safeStatus() {
     liveExecutionEnabled: false,
     executionStatus: 'BLOCKED: no independently verified deployed Executor and no approved remote signer',
     scanIntervalMs: SCAN_INTERVAL_MS,
+    scanWorkers: scanWorkerPool?.getStats() || {
+      configuredWorkers: 0,
+      activeWorkerLimit: 0,
+      maxAvailableWorkers: tasks.length,
+      activeWorkers: 0,
+      completedTasks: 0,
+      failedTasks: 0,
+      providerThrottleEvents: 0,
+      stopped: false,
+    },
+    scanWorkerModel: 'TASK_COUNT_BOUNDED_ADAPTIVE_POOL',
     capacityRefreshMs: CAPACITY_REFRESH_MS,
     minimumNetProfitUsd: MIN_NET_USD,
     minimumNetProfitPercent: MIN_NET_PERCENT,
@@ -442,7 +532,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
-      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, configuredEngineCount: tradingEngineConfigStatus(process.env).filter((row) => row.configured).length, engineCount: tradingEngineConfigStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
+      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, scanWorkers: publicScanWorkerStats(), totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, configuredEngineCount: tradingEngineConfigStatus(process.env).filter((row) => row.configured).length, engineCount: tradingEngineConfigStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
       return;
     }
     if (req.method === 'GET' && (url.pathname === '/status' || url.pathname === '/analytics')) {
