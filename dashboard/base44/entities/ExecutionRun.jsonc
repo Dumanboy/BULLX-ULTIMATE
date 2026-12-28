@@ -1,0 +1,117 @@
+{
+  "name": "ExecutionRun",
+  "type": "object",
+  "properties": {
+    "signal_id": {
+      "type": "string"
+    },
+    "chain": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "paper",
+        "live"
+      ],
+      "default": "paper"
+    },
+    "idempotency_key": {
+      "type": "string"
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "rejected",
+        "paper_simulated",
+        "submitted",
+        "pending",
+        "confirmed",
+        "reverted",
+        "failed",
+        "unknown"
+      ],
+      "default": "queued"
+    },
+    "rejection_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "expected_profit_usd": {
+      "type": "number"
+    },
+    "expected_net_pct": {
+      "type": "number"
+    },
+    "amount_usd": {
+      "type": "number"
+    },
+    "route_json": {
+      "type": "string"
+    },
+    "quote_id": {
+      "type": "string"
+    },
+    "quote_block": {
+      "type": "integer"
+    },
+    "quote_timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tx_hash": {
+      "type": "string"
+    },
+    "receipt_status": {
+      "type": "string"
+    },
+    "actual_gas_usd": {
+      "type": "number"
+    },
+    "realized_pnl_usd": {
+      "type": "number"
+    },
+    "failure_reason": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "idempotency_key",
+    "mode",
+    "decision"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "system"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "system"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "system"
+      }
+    }
+  }
+}

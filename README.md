@@ -72,3 +72,19 @@ npm run compile
 ```
 
 Unit tests and compilation do not replace fork testing, a manual security review or an independent professional audit.
+
+
+## Base44 web dashboard source
+
+The complete Base44-managed TanStack Start dashboard is published in [`dashboard/`](dashboard/). It includes the shared Night Terminal interface, all console routes, Base44 entities and actor source, server functions/routes, tests, and operational documentation. The buildable app is self-contained in that directory.
+
+To validate it, run from `dashboard/`:
+
+```bash
+npm install
+npm run lint
+npm test
+npm run build
+```
+
+The dashboard is currently **Paper Mode only**; live signing and transaction broadcast remain blocked until the documented contract, quote/capacity, signer, simulation and security-release gates are complete. No wallet secrets or private keys are included.

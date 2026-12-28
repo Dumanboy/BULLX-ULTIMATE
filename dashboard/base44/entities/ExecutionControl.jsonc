@@ -1,0 +1,91 @@
+{
+  "name": "ExecutionControl",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "paper",
+        "live"
+      ],
+      "default": "paper"
+    },
+    "kill_switch": {
+      "type": "boolean",
+      "default": true
+    },
+    "live_armed": {
+      "type": "boolean",
+      "default": false
+    },
+    "allowed_chains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "per_chain_caps_usd": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      },
+      "default": {}
+    },
+    "max_trade_notional_usd": {
+      "type": "number",
+      "default": 0
+    },
+    "max_daily_loss_usd": {
+      "type": "number",
+      "default": 0
+    },
+    "max_daily_trade_count": {
+      "type": "integer",
+      "default": 0
+    },
+    "max_gas_usd": {
+      "type": "number",
+      "default": 0
+    },
+    "max_slippage_bps": {
+      "type": "number",
+      "default": 0
+    },
+    "min_net_profit_usd": {
+      "type": "number",
+      "default": 0
+    },
+    "updated_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "key"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "system"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "system"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "system"
+      }
+    }
+  }
+}

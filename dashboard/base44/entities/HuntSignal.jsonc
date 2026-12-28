@@ -1,0 +1,96 @@
+{
+  "name": "HuntSignal",
+  "type": "object",
+  "properties": {
+    "watch_id": {
+      "type": "string"
+    },
+    "query": {
+      "type": "string"
+    },
+    "symbol": {
+      "type": "string"
+    },
+    "chain": {
+      "type": "string"
+    },
+    "buy_dex": {
+      "type": "string"
+    },
+    "sell_dex": {
+      "type": "string"
+    },
+    "buy_price": {
+      "type": "number"
+    },
+    "sell_price": {
+      "type": "number"
+    },
+    "gross_pct": {
+      "type": "number"
+    },
+    "net_pct": {
+      "type": "number"
+    },
+    "liquidity_usd": {
+      "type": "number"
+    },
+    "amount_usd": {
+      "type": "number"
+    },
+    "slippage_bps": {
+      "type": "number"
+    },
+    "min_net": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "armed",
+        "delivered",
+        "expired"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "gray"
+      ],
+      "default": "armed"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "intent_json": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "query",
+    "symbol",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
