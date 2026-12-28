@@ -35,7 +35,7 @@ info_marker = '        InfoBanner(\n            "کد فقط پس از پاسخ 
 if section.count(info_marker) != 1:
     raise SystemExit("Settings informational notice block not found")
 info_at = section.index(info_marker)
-body_close = section.rfind("\n    }\n}", info_at)
+body_close = section.rfind("\n    }", info_at)
 if body_close < 0:
     raise SystemExit("Settings composable closing boundary not found")
 section = section[:info_at] + "        if (codeLength < 24) {\n" + section[info_at:body_close] + "\n        }" + section[body_close:]
