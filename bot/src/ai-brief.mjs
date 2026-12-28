@@ -1,4 +1,5 @@
 import { buildNvidiaNimBrief } from './nvidia-nim.mjs';
+import { buildOpenAIResponsesBrief } from './openai-responses.mjs';
 
 const MAX_CONTEXT_CHARS = 5_500;
 
@@ -35,6 +36,13 @@ function safeOpportunity(event) {
  */
 export async function buildAstraTelegramBrief(apiRequest, event, options = {}) {
   if (typeof apiRequest !== 'function') throw new TypeError('apiRequest must be a function');
+
+  try {
+    const openai = await buildOpenAIResponsesBrief(event, options);
+    if (openai?.answer) return openai;
+  } catch {
+    // Keep the existing provider fallback if OpenAI is unavailable.
+  }
 
   try {
     const nvidia = await buildNvidiaNimBrief(event, options);
