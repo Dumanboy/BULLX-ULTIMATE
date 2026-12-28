@@ -74,3 +74,29 @@ test('buildAstraTelegramBrief returns null for an empty AI response', async () =
 test('buildAstraTelegramBrief rejects a missing API callback', async () => {
   await assert.rejects(() => buildAstraTelegramBrief(null, {}), /apiRequest/);
 });
+
+test('buildAstraTelegramBrief prefers OpenAI Responses before NVIDIA NIM and BULLX AI', async () => {
+  let workerCalled = false;
+  const result = await buildAstraTelegramBrief(async () => {
+    workerCalled = true;
+    return { answer: 'fallback' };
+  }, { chain: 'base', netProfitUsd: 2 }, {
+    env: { OPENAI_API_KEY: 'test-openai-key', OPENAI_MODEL: 'gpt-6.3-astra' },
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        output_text: JSON.stringify({
+          verdict: 'MONITOR_ONLY',
+          confidence: 0.9,
+          summary: 'این فقط نامزد پایش است.',
+          risks: [],
+          dataGaps: ['Quote اجرایی موجود نیست.'],
+        }),
+      }),
+    }),
+  });
+  assert.equal(workerCalled, false);
+  assert.equal(result.provider, 'OPENAI_RESPONSES');
+  assert.match(result.answer, /پایش/);
+});
