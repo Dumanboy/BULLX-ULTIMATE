@@ -1,9 +1,9 @@
 {
   "name": "bullx-ultimate-cloud-runner",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "private": true,
   "type": "module",
-  "description": "BULLX multi-chain monitor with integrated flash-provider registry, AI-ranked quote analysis and guarded capacity checks",
+  "description": "BULLX multi-chain monitor with seven-agent read-only Hunter review, integrated flash-provider registry and guarded capacity checks",
   "scripts": {
     "start": "node bot/src/index.mjs",
     "test:bot": "node --test bot/test/*.test.mjs"

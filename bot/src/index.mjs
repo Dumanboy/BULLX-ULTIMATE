@@ -9,7 +9,7 @@ import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } fr
 import { inspectNadirOpportunity, nadirIntegrationStatus } from './nadir-arbitrage-adapter.mjs';
 import { classifyManuelFlashArb, manuelFlashArbStatus } from './manuel-flash-arb.mjs';
 import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
-import { buildAstraTelegramBrief } from './ai-brief.mjs';
+import { bullxAgentTeamStatus, runBullxAgentTeam } from './agents/agent-team.mjs';
 import { scoreOpportunityIntelligence } from './opportunity-intelligence.mjs';
 import { buildWorkerApiHeaders } from './worker-auth.mjs';
 import { flashloanProviderStatus } from './flashloan-provider-status.mjs';
@@ -78,6 +78,8 @@ const state = {
   totalCapacityConfirmed: 0,
   totalIntelligenceEvaluated: 0,
   totalAiReviews: 0,
+  totalAgentRuns: 0,
+  totalAgentRejected: 0,
   totalNadirCompatibleCandidates: 0,
   totalAlertsSent: 0,
   currentTask: null,
@@ -259,26 +261,49 @@ async function handleScanResult(task, result) {
         executionEnabled: false,
       },
     };
+    const agentTeam = await runBullxAgentTeam({
+      task,
+      opportunity,
+      event,
+      apiRequest,
+      env: process.env,
+      includeAi: BOT_AI_TELEGRAM_BRIEF && intelligence.score >= BOT_AI_MIN_SCORE,
+    });
+    event.agentTeam = agentTeam;
+    if (agentTeam.verdict === 'REJECT') {
+      event.status = 'REJECTED_BY_AGENT_RISK_GATE_NOT_EXECUTED';
+      state.totalAgentRejected += 1;
+    } else if (agentTeam.verdict === 'REVIEW') {
+      event.status = 'NEEDS_ADDITIONAL_REVIEW_NOT_EXECUTED';
+    }
+    state.totalAgentRuns += 1;
+    if (agentTeam.supervisor?.aiProvider && agentTeam.supervisor.aiProvider !== 'DETERMINISTIC_ONLY') {
+      state.totalAiReviews += 1;
+    }
     state.recentOpportunities.unshift(event);
     state.recentOpportunities = state.recentOpportunities.slice(0, 25);
+    log('agent_team_assessment', {
+      id: event.id,
+      chain: event.chain,
+      pair: event.pair,
+      verdict: agentTeam.verdict,
+      agentStatuses: Object.fromEntries(Object.entries(agentTeam.agents || {}).map(([id, result]) => [id, result?.status || 'UNKNOWN'])),
+      executionAuthorized: false,
+    });
     log('positive_net_candidate', event);
     try {
       let telegramText = formatOpportunity(task.chain, opportunity, capacityCheck.provider, strategy, intelligence);
-      if (BOT_AI_TELEGRAM_BRIEF && intelligence.score >= BOT_AI_MIN_SCORE) {
-        try {
-          const aiBrief = await buildAstraTelegramBrief(apiRequest, event);
-          if (aiBrief?.answer) {
-            const label = aiBrief.provider === 'OPENAI_RESPONSES' ? 'OpenAI Responses' : aiBrief.provider === 'NVIDIA_NIM' ? 'NVIDIA NIM' : aiBrief.provider === 'VERCEL_AI_GATEWAY' ? 'GPT-6.3 Astra' : 'BULLX AI';
-            telegramText += '\n\n' + label + ': ' + aiBrief.answer;
-            state.totalAiReviews += 1;
-          }
-        } catch (aiError) {
-          log('astra_telegram_brief_failed', { error: String(aiError?.message || aiError).slice(0, 180) });
-        }
+      if (agentTeam.verdict === 'REJECT') {
+        telegramText = telegramText.replace('نامزد آربیتراژ (پایش فقط‌خواندنی)', 'هشدار ریسک؛ نامزد ردشده توسط ایجنت‌ها');
+      } else if (agentTeam.verdict === 'REVIEW') {
+        telegramText = telegramText.replace('نامزد آربیتراژ (پایش فقط‌خواندنی)', 'نامزد نیازمند بازبینی بیشتر');
+      }
+      if (agentTeam.supervisor?.summary) {
+        telegramText += '\n\n' + String(agentTeam.supervisor.summary).slice(0, 1_100);
       }
       if (await sendTelegramMessage(telegramText)) {
         state.totalAlertsSent += 1;
-        log('telegram_alert_delivered', { chain: task.chain, pair: opportunity.pair, strategy });
+        log('telegram_alert_delivered', { chain: task.chain, pair: opportunity.pair, strategy, agentVerdict: agentTeam.verdict });
       }
     } catch (error) {
       log('telegram_alert_failed', { error: String(error?.message || error).slice(0, 180) });
@@ -358,6 +383,7 @@ function safeStatus() {
     },
     integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)],
     flashLoanProviders: flashloanProviderStatus(),
+    agentTeam: bullxAgentTeamStatus(process.env),
     manuelFlashArb: manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED),
   };
 }
@@ -382,7 +408,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
-      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
+      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
       return;
     }
     if (req.method === 'GET' && (url.pathname === '/status' || url.pathname === '/analytics')) {
@@ -405,7 +431,18 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (req.method === 'GET' && url.pathname === '/integrations') {
-      sendJson(res, 200, { mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)], flashLoanProviders: flashloanProviderStatus(), liveExecutionEnabled: false });
+      sendJson(res, 200, { mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, totalScans: state.totalScans, integrations: [nadirIntegrationStatus(), manuelFlashArbStatus(BOT_MANUEL_FLASH_ARB_ENABLED)], flashLoanProviders: flashloanProviderStatus(), agentTeam: bullxAgentTeamStatus(process.env), liveExecutionEnabled: false });
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/agents') {
+      sendJson(res, 200, {
+        mode: 'READ_ONLY_MULTI_AGENT',
+        agentCount: bullxAgentTeamStatus(process.env).length,
+        agents: bullxAgentTeamStatus(process.env),
+        recentRuns: state.totalAgentRuns,
+        rejectedByRiskGate: state.totalAgentRejected,
+        liveExecutionEnabled: false,
+      });
       return;
     }
     if (req.method === 'GET' && url.pathname === '/providers') {

@@ -16,6 +16,12 @@ test('NVIDIA NIM uses the OpenAI-compatible chat-completions API and sanitized c
     netProfitUsd: 4.2,
     netProfitPercent: 0.84,
     privateKey: 'must-never-be-sent',
+    supervisorVerdict: 'REVIEW',
+    agentEvidence: {
+      GOPLUS_SECURITY: { status: 'HIGH_RISK', highRisk: true, riskFlags: ['HONEYPOT'] },
+      FORTA_WATCHER: { status: 'CRITICAL_ALERTS', criticalCount: 1 },
+      UNKNOWN_AGENT: { privateKey: 'never-forward-this' },
+    },
     buy: { dex: 'Uniswap V3' },
     sell: { dex: 'SushiSwap V2' },
   }, {
@@ -39,6 +45,10 @@ test('NVIDIA NIM uses the OpenAI-compatible chat-completions API and sanitized c
   assert.equal(observed.body.temperature, 0.1);
   assert.match(observed.body.messages[1].content, /WETH\/USDC/);
   assert.equal(observed.body.messages[1].content.includes('must-never-be-sent'), false);
+  assert.match(observed.body.messages[1].content, /HUMMINGBOT_SCOUT|GOPLUS_SECURITY/);
+  assert.match(observed.body.messages[1].content, /REVIEW/);
+  assert.equal(observed.body.messages[1].content.includes('never-forward-this'), false);
+  assert.equal(observed.body.messages[1].content.includes('UNKNOWN_AGENT'), false);
   assert.equal(result.provider, 'NVIDIA_NIM');
   assert.match(result.answer, /سود تخمینی/);
 });
