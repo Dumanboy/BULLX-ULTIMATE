@@ -81,3 +81,8 @@ Without new secrets:
 - Cloud Monitor test suite: `npm run test:bot`.
 - Syntax check: `for file in bot/src/*.mjs bot/test/*.mjs; do node --check "$file"; done`.
 - Test harness mocks provider responses; it verifies request shape and guard behavior without submitting transactions or depending on external paid credentials.
+
+
+## Android Start trigger
+
+The Android Smart Bot Start service continues to issue authenticated POST /api/scan requests. Cloudflare forwards only the best opportunity marked positiveNet=true and profitability=ESTIMATED_NET_PROFIT to the private Railway POST /analyze route, using the server-side BOT_INTERNAL_SERVICE_TOKEN. The Railway route validates that token and the sanitized candidate before invoking the full specialist team. Stop ceases new mobile scan requests; an analysis already in flight may finish. Telegram notification cooldown does not throttle agent evaluation. See docs/BULLX_ANDROID_START_AGENT_BRIDGE_FA.md.
