@@ -223,10 +223,27 @@ export async function handleOperatorRequest(req, env, path, access, deps) {
   }
   if (req.method === 'POST' && path === '/api/operator/tasks') {
     let data;
-    try { data = await req.json(); } catch { return Response.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { data = await deps.body(req, 12000); }
+    catch (error) {
+      return Response.json(
+        { error: error === 413 ? 'Request too large' : 'Invalid JSON' },
+        { status: typeof error === 'number' ? error : 400 },
+      );
+    }
     const instruction = safeString(data.instruction, MAX_TASK_TEXT);
     if (instruction.length < 2) return Response.json({ error: 'Enter a task instruction' }, { status: 400 });
-    const context = data.context && typeof data.context === 'object' ? data.context : null;
+    const rawContext = data.context && typeof data.context === 'object' ? data.context : null;
+    const contextText = rawContext ? JSON.stringify(rawContext) : '';
+    const context = contextText.length > 6000
+      ? { truncated: true, excerpt: contextText.slice(0, 6000) }
+      : rawContext;
+    const now = Math.floor(Date.now() / 1000);
+    const recent = await env.DB.prepare(
+      'SELECT COUNT(*) AS total FROM operator_tasks WHERE license_id=? AND device_id=? AND created_at>=?'
+    ).bind(licenseId, deviceId, now - 60).first();
+    if (Number(recent?.total || 0) >= 8) {
+      return Response.json({ error: 'برای حفظ سقف مصرف AI، حداکثر ۸ وظیفه در هر دقیقه مجاز است.' }, { status: 429 });
+    }
     const networks = Object.entries(deps.C).map(([id, chain]) => ({
       id, label: chain.label, chainId: chain.chainId,
       tokens: Object.fromEntries(Object.entries(chain.tokens).map(([symbol, token]) => [symbol, token.amounts])),
@@ -251,7 +268,7 @@ export async function handleOperatorRequest(req, env, path, access, deps) {
       plan.actions = plan.actions.filter((action) => !missingConnectors.includes(action));
     }
     if (!plan.actions.length && !plan.unsupportedActions.length) return Response.json({ error: 'The operator could not create an actionable plan. Add one useful detail.' }, { status: 422 });
-    const id = crypto.randomUUID(), now = Math.floor(Date.now() / 1000);
+    const id = crypto.randomUUID(), createdAt = Math.floor(Date.now() / 1000);
     const requiresApproval = plan.actions.some((action) => WRITE_TOOLS.has(action.tool));
     const task = {
       id, licenseId, deviceId, instruction, summary: plan.summary,
@@ -259,7 +276,7 @@ export async function handleOperatorRequest(req, env, path, access, deps) {
       plan, results: [], approvedAt: null,
     };
     await env.DB.prepare('INSERT INTO operator_tasks (id,license_id,device_id,instruction,summary,status,plan_json,result_json,created_at,updated_at,approved_at) VALUES (?,?,?,?,?,?,?,?,?,?,NULL)')
-      .bind(id, licenseId, deviceId, instruction, task.summary, task.status, JSON.stringify(plan), '[]', now, now).run();
+      .bind(id, licenseId, deviceId, instruction, task.summary, task.status, JSON.stringify(plan), '[]', createdAt, createdAt).run();
     if (task.status === 'running') {
       await executeOperatorPlan(task, env, deps);
       await saveOperatorTask(env.DB, task);
