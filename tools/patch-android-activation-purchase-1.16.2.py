@@ -44,8 +44,8 @@ purchase_old = 'Uri.parse(serverUrl.removeSuffix("/") + "/buy")'
 purchase_new = 'Uri.parse(serverUrl.removeSuffix("/") + "/buy").buildUpon().appendQueryParameter("deviceId", deviceId).build()'
 if source.count(purchase_old) != 1:
     raise SystemExit("Purchase URL expression must exist exactly once")
-source = source.replace(purchase_old, purchase_new, 1)
 source = source[:start] + section + source[end:]
+source = source.replace(purchase_old, purchase_new, 1)
 MAIN.write_text(source, encoding="utf-8")
 
 # Fail closed if a later change accidentally exposes settings after activation.
