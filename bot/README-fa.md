@@ -143,3 +143,20 @@ BULLX_API_BASE_URL, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, OPENAI_API_KEY, OPENAI_M
 npm run test:bot
 
 هر Quote یک تخمین است. رقابت، گس و هزینه L1، اسلیپیج واقعی، MEV، تغییر state، latency و revert می‌توانند نتیجه را تغییر دهند.
+
+
+## اتصال شش موتور معاملاتی خارجی BULLX 1.19.0
+
+رجیستری جدید در مسیر GET /engines شش اتصال خارجی را جدا از هفت ایجنت تحلیل/امنیت قبلی نمایش می‌دهد: Hummingbot Condor، Hummingbot Gateway، Freqtrade/FreqAI، OctoBot، NautilusTrader و CCXT. این‌ها همگی «ایجنت مستقل» نیستند؛ Gateway میان‌افزار DEX و CCXT کتابخانهٔ اتصال است. وضعیت تنظیم‌شده با اتصال سالم و اجرای واقعی معامله یکسان نیست.
+
+متغیرهای اختیاری Railway:
+- CONDOR_HEALTH_URL: endpoint خصوصی health برای نصب مستقل Condor.
+- Gateway: متغیرهای قبلی HUMMINGBOT_API_URL، HUMMINGBOT_API_USER و HUMMINGBOT_API_PASS.
+- FREQTRADE_API_URL و در صورت نیاز FREQTRADE_API_USER / FREQTRADE_API_PASS.
+- OCTOBOT_NODE_URL: آدرس نود OctoBot؛ فقط صفحهٔ ریشه بررسی می‌شود.
+- NAUTILUS_HEALTH_URL: endpoint سلامت bridge اختصاصی NautilusTrader.
+- CCXT_BRIDGE_HEALTH_URL: endpoint سلامت bridge اختصاصی CCXT که باید ccxtAvailable:true برگرداند.
+
+BULLX فقط GETهای مستندشده/health را صدا می‌زند. Condor، NautilusTrader و CCXT به سرویس/bridge جداگانه نیاز دارند. برای FreqAI، پاسخ ping سلامت API را ثابت می‌کند، نه بارگذاری یا کیفیت مدل. برای OctoBot، پاسخ صفحهٔ نود اجرای automation را ثابت نمی‌کند.
+
+تمام اتصال‌ها با executionEnabled=false و canPlaceOrders=false گزارش می‌شوند. BULLX هیچ سفارش، swap، استراتژی یا ربات خارجی را شروع نمی‌کند و کلید خصوصی دریافت نمی‌کند. راهنمای کامل: docs/BULLX_SIX_ENGINE_INTEGRATIONS_FA.md
