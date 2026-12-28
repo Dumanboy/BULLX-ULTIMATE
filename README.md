@@ -88,3 +88,8 @@ npm run build
 ```
 
 The dashboard is currently **Paper Mode only**; live signing and transaction broadcast remain blocked until the documented contract, quote/capacity, signer, simulation and security-release gates are complete. No wallet secrets or private keys are included.
+
+
+## Public Claim and MEV / AI integration
+
+The Base44 dashboard now includes a public 60-second exclusive signal-claim API (discovery-only; no transaction authorization). The complete integration architecture and upstream security review are in [`dashboard/docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md`](dashboard/docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md). NVIDIA NIM is specified as an optional analysis-only service; persistent MEV/Flashbots execution remains a separate Node worker and live transaction signing remains blocked.

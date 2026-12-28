@@ -1,7 +1,7 @@
 import { Actor, ActorError } from "base44:runtime/actors";
 
 const STORAGE_KEY = "execution-reservations";
-const ALLOWED_NAMESPACES = new Set(["signal", "scheduler"]);
+const ALLOWED_NAMESPACES = new Set(["signal", "scheduler", "public-signal"]);
 
 export default class ExecutionGate extends Actor {
   static callable = ["claim", "complete", "release"];

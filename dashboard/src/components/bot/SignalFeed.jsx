@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, LockKeyhole } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { fmtPct, fmtTime, fmtUsd } from "@/lib/format";
 
@@ -11,6 +12,8 @@ const STATUS = {
 
 export default function SignalFeed({ signals }) {
   const [copiedId, setCopiedId] = useState(null);
+  const [claimingId, setClaimingId] = useState(null);
+  const [claimed, setClaimed] = useState({});
 
   if (!signals?.length) {
     return (
@@ -30,10 +33,38 @@ export default function SignalFeed({ signals }) {
     }
   }
 
+  async function claim(signal) {
+    setClaimingId(signal.id);
+    try {
+      const response = await fetch("/api/public-routes/hunt/claim", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ signalId: signal.id }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = result.error === "SIGNAL_ALREADY_CLAIMED"
+          ? "این سیگنال قبلاً توسط کاربر دیگری Claim شده است."
+          : result.error === "SIGNAL_NOT_CLAIMABLE"
+            ? "سیگنال دیگر فعال یا قابل Claim نیست."
+            : "Claim ناموفق بود؛ دوباره تلاش کن.";
+        toast.error(message);
+        return;
+      }
+      setClaimed((prev) => ({ ...prev, [signal.id]: result.claimExpiresAt }));
+      toast.success("Claim عمومی با موفقیت ثبت شد؛ رزرو ۶۰ ثانیه‌ای است.");
+    } catch {
+      toast.error("ارتباط با سرویس Claim برقرار نشد.");
+    } finally {
+      setClaimingId(null);
+    }
+  }
+
   return (
     <ul className="divide-y divide-border/50">
       {signals.map((signal) => {
         const status = STATUS[signal.status] ?? STATUS.expired;
+        const isClaimed = Boolean(claimed[signal.id]);
         return (
           <li key={signal.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <span className="num text-[13px] font-semibold text-foreground">{signal.symbol}</span>
@@ -51,8 +82,18 @@ export default function SignalFeed({ signals }) {
             <span className="text-[10px] text-muted-foreground/80">تا {fmtTime(signal.expires_at)}</span>
             <button
               type="button"
+              onClick={() => claim(signal)}
+              disabled={signal.status !== "armed" || Boolean(claimed[signal.id]) || claimingId === signal.id}
+              className="inline-flex items-center gap-1 border border-primary/35 px-2 py-1 text-[10.5px] text-primary transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-45"
+              title="رزرو عمومی ۶۰ ثانیه‌ای؛ بدون مجوز اجرای معامله"
+            >
+              {isClaimed ? <Check className="size-3" /> : <LockKeyhole className="size-3" />}
+              {claimingId === signal.id ? "در حال Claim" : isClaimed ? "Claim شد" : "Claim عمومی"}
+            </button>
+            <button
+              type="button"
               onClick={() => copy(signal)}
-              className="ms-auto inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[10.5px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              className="ms-auto inline-flex items-center gap-1 border border-border px-2 py-1 text-[10.5px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               {copiedId === signal.id ? <Check className="size-3 text-primary" /> : <Copy className="size-3" />}
               {copiedId === signal.id ? "کپی شد" : "کپی برآورد"}

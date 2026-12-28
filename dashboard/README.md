@@ -10,10 +10,14 @@ The interface uses the BULLX Night Terminal design system: midnight navy surface
 | --- | --- |
 | `/` | Overview, console capabilities and system status |
 | `/scanner` | Multi-chain pair discovery and estimated net-spread analysis |
-| `/bot` | Watchlist management and server-side Paper Mode signal evaluation |
+| `/bot` | Watchlist management, public signal claim and Paper Mode evaluation |
 | `/finance` | Risk-policy settings, provider readiness and estimated P&L |
 | `/journal` | Browser-local scan history |
 | `/guardrails` | Execution readiness, security controls and release checklist |
+
+## Public signal claim
+
+`POST /api/public-routes/hunt/claim` accepts `{"signalId":"<active-signal-id>"}` and reserves an active signal for one public caller for up to 60 seconds. The claim is exclusive and coordinated by the service-only ExecutionGate actor. It returns a sanitized discovery-only projection, never raw execution intent, signer data or a transaction. Claim does not authorize or send a trade.
 
 ## Run and validate
 
@@ -25,6 +29,10 @@ npm run build
 ```
 
 The generated TanStack route tree and Wrangler build output are intentionally not committed. The build regenerates them.
+
+## MEV, NVIDIA NIM and blockchain integrations
+
+See [the integration architecture and upstream audit](docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md). The design keeps Base44 as the control plane, the MEV/Flashbots worker as a separate persistent Node service, the existing BULLX multi-provider flash-loan module as the execution layer, and NVIDIA NIM as an optional analysis-only model endpoint. No NVIDIA ChatGPT plugin was available in plugin discovery; NIM requires its own endpoint and server-side API credential.
 
 ## Execution status and safety
 
@@ -42,6 +50,7 @@ Do not commit private keys, seed phrases, wallet files, API secrets, signing bun
 - `src/components/`: console, landing, bot, auth, and shared UI components.
 - `src/lib/`: market discovery, Paper Mode execution guards, server functions, and tests.
 - `base44/entities/`: Base44 data schemas.
-- `base44/actors/`: idempotency actor.
+- `base44/actors/`: idempotency and public claim reservations.
 - `docs/operations/`: remaining live-release gates.
+- `docs/integrations/`: MEV, NVIDIA NIM and blockchain integration architecture.
 - `docs/superpowers/`: design and implementation plans.

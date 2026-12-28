@@ -17,12 +17,21 @@ export default function EngineCard() {
             </p>
           </div>
         </div>
-        <div className="flex gap-2.5 rounded-lg border border-destructive/25 p-3">
+        <div className="flex gap-2.5 rounded-lg border border-primary/25 p-3">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+          <div>
+            <p className="text-[11.5px] font-medium text-foreground">Claim عمومی</p>
+            <p className="mt-1 text-[10.5px] leading-5 text-muted-foreground">
+              API عمومی Claim برای رزرو انحصاری ۶۰ ثانیه‌ای سیگنال فعال است. خروجی فقط دادهٔ کشف بازار است؛ امضا یا اجرای معامله انجام نمی‌شود.
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-2.5 rounded-lg border border-destructive/25 p-3 sm:col-span-2">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
           <div>
             <p className="text-[11.5px] font-medium text-foreground">ارسال تراکنش</p>
             <p className="mt-1 text-[10.5px] leading-5 text-muted-foreground">
-              LIVE مسدود است. مسیرهای tick و صف فقط با احراز هویت ادمین کار می‌کنند؛ claim عمومی حذف شده است.
+              LIVE همچنان مسدود است. Claim عمومی مجوز معامله نیست و مسیر امضای تراکنش یا Broadcast را فعال نمی‌کند.
             </p>
           </div>
         </div>
