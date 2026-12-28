@@ -160,3 +160,10 @@ npm run test:bot
 BULLX فقط GETهای مستندشده/health را صدا می‌زند. Condor، NautilusTrader و CCXT به سرویس/bridge جداگانه نیاز دارند. برای FreqAI، پاسخ ping سلامت API را ثابت می‌کند، نه بارگذاری یا کیفیت مدل. برای OctoBot، پاسخ صفحهٔ نود اجرای automation را ثابت نمی‌کند.
 
 تمام اتصال‌ها با executionEnabled=false و canPlaceOrders=false گزارش می‌شوند. BULLX هیچ سفارش، swap، استراتژی یا ربات خارجی را شروع نمی‌کند و کلید خصوصی دریافت نمی‌کند. راهنمای کامل: docs/BULLX_SIX_ENGINE_INTEGRATIONS_FA.md
+
+
+## کد اتصال واحد BULLX برای شش موتور
+
+در Android فقط همان کد فعال‌سازی/مجوز BULLX وارد می‌شود؛ کد جداگانه‌ای برای هر موتور لازم نیست. برنامه پس از تأیید مجوز، همان کد و شناسه نصب را به Cloudflare Worker می‌دهد. Worker کد را با D1 و اتصال دستگاه اعتبارسنجی می‌کند و سپس وضعیت شش موتور را از مسیر `GET /api/engine-integrations` دریافت می‌کند.
+
+کلیدهای خارجی موتورهای معاملاتی همچنان باید در Railway → Service → Variables/Secrets ذخیره شوند. کد مجوز BULLX جایگزین API Keyهای Hummingbot/Freqtrade یا URL سرویس‌های Condor/OctoBot/Nautilus/CCXT نیست؛ فقط درگاه واحد و مجاز داخل اپ را فراهم می‌کند. مستند کامل: `docs/BULLX_UNIFIED_ENGINE_CONNECTION_FA.md`.
