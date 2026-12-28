@@ -1,4 +1,4 @@
-import { agentResult, chainIdFor, fetchJson, numberFrom, safeText } from './agent-utils.mjs';
+import { agentResult, chainIdFor, defaultRpcUrlFor, fetchJson, numberFrom, safeText } from './agent-utils.mjs';
 
 function toBigInt(value) {
   try { return BigInt(value); } catch { return null; }
@@ -13,14 +13,14 @@ function gwei(value) {
 export async function runMevGuardian({ task, opportunity, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const chainId = chainIdFor(task?.chain ?? opportunity?.chain ?? opportunity?.chainId);
   const chainName = String(task?.chain ?? opportunity?.chain ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '_');
-  const rpcUrl = String(env['MEV_RPC_URL_' + chainName] || env.MEV_RPC_URL || '').trim();
+  const rpcUrl = String(env['MEV_RPC_URL_' + chainName] || env.MEV_RPC_URL || defaultRpcUrlFor(task?.chain ?? opportunity?.chain ?? opportunity?.chainId) || '').trim();
   const relayConfigured = Boolean(env.FLASHBOTS_RELAY_URL || chainId === 1);
   if (!rpcUrl) {
     return agentResult('MEV_GUARDIAN', 'NOT_CONFIGURED', {
       chainId,
       relayConfigured,
       relaySimulation: 'NOT_RUN_SIGNED_BUNDLE_REQUIRED',
-      reason: 'MEV_RPC_URL or a chain-specific MEV_RPC_URL_* secret is required for public fee-history analysis.',
+      reason: 'No public or configured EVM RPC URL is available for this chain.',
       executionEnabled: false,
     });
   }
@@ -47,7 +47,7 @@ export async function runMevGuardian({ task, opportunity, env = process.env, fet
     const pressure = latestBaseFeeGwei !== null && p90TipGwei !== null && p90TipGwei > Math.max(0.1, medianTipGwei || 0) * 3;
     return agentResult('MEV_GUARDIAN', pressure ? 'ELEVATED_TIP_PRESSURE' : 'FEE_WINDOW_OBSERVED', {
       chainId,
-      source: 'ETH_FEE_HISTORY',
+      source: env['MEV_RPC_URL_' + chainName] || env.MEV_RPC_URL ? 'CONFIGURED_RPC_ETH_FEE_HISTORY' : 'PUBLIC_RPC_ETH_FEE_HISTORY',
       latestBaseFeeGwei,
       medianTipGwei,
       p90TipGwei,
