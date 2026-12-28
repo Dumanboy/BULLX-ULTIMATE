@@ -5,6 +5,9 @@ function yes(value) {
 }
 
 export async function runGoPlusSecurityAgent({ task, opportunity, env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  if (String(env.GOPLUS_ENABLED ?? 'true').toLowerCase() === 'false') {
+    return agentResult('GOPLUS_SECURITY', 'DISABLED', { reason: 'GoPlus screening was disabled by GOPLUS_ENABLED=false.' });
+  }
   const chainId = chainIdFor(task?.chain ?? opportunity?.chain ?? opportunity?.chainId);
   const tokens = [
     tokenDetails(opportunity, 'input', task, env),
