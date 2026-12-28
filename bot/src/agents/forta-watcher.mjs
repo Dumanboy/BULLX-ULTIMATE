@@ -43,7 +43,7 @@ export async function runFortaWatcher({ task, opportunity, env = process.env, fe
     const payload = await fetchJson('https://api.forta.network/graphql', {
       method: 'POST',
       headers: {
-        authorization: 'Bearer ' + apiKey,
+        ...(apiKey ? { authorization: 'Bearer ' + apiKey } : {}),
         'content-type': 'application/json',
         accept: 'application/json',
       },
