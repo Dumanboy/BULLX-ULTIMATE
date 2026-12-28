@@ -55,6 +55,7 @@ function compactEvidence(results) {
       liquidityAvailable: row?.liquidityAvailable === true,
       simulationExecuted: row?.simulationExecuted === true,
       gasPressure: row?.elevatedTipPressure === true,
+      elevatedTipPressure: row?.elevatedTipPressure === true,
       crossConnectorSpreadBps: Number.isFinite(Number(row?.crossConnectorSpreadBps)) ? Number(row.crossConnectorSpreadBps) : null,
     };
   }
