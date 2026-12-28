@@ -294,18 +294,28 @@ export async function handleOperatorRequest(req, env, path, access, deps) {
     if (task.status !== 'approval_required') return Response.json({ error: 'This task is not awaiting approval' }, { status: 409 });
     const missing = task.plan.actions.filter((item) => WRITE_TOOLS.has(item.tool) && !connectorReady(item.tool, env));
     if (missing.length) return Response.json({ error: 'Required connector is not configured', connectors: missing.map((item) => item.tool) }, { status: 409 });
-    task.approvedAt = Math.floor(Date.now() / 1000);
+    const approvalTime = Math.floor(Date.now() / 1000);
+    const claim = await env.DB.prepare(
+      "UPDATE operator_tasks SET status='running',approved_at=?,updated_at=? WHERE id=? AND license_id=? AND device_id=? AND status='approval_required'"
+    ).bind(approvalTime, approvalTime, task.id, licenseId, deviceId).run();
+    if (!claim.meta || Number(claim.meta.changes) !== 1) {
+      return Response.json({ error: 'This approval has already been processed' }, { status: 409 });
+    }
+    task.approvedAt = approvalTime;
     task.status = 'running';
-    await saveOperatorTask(env.DB, task);
     await executeOperatorPlan(task, env, deps);
     await saveOperatorTask(env.DB, task);
     return Response.json(renderOperatorTask(await getOperatorTask(env.DB, id, licenseId, deviceId)));
   }
   if (req.method === 'POST' && action === 'reject') {
     if (task.status !== 'approval_required') return Response.json({ error: 'This task is not awaiting approval' }, { status: 409 });
-    task.status = 'rejected';
-    task.results = [{ status: 'rejected', message: 'User declined the requested external action.' }];
-    await saveOperatorTask(env.DB, task);
+    const rejectedAt = Math.floor(Date.now() / 1000);
+    const rejected = await env.DB.prepare(
+      "UPDATE operator_tasks SET status='rejected',result_json=?,updated_at=? WHERE id=? AND license_id=? AND device_id=? AND status='approval_required'"
+    ).bind(JSON.stringify([{ status: 'rejected', message: 'User declined the requested external action.' }]), rejectedAt, id, licenseId, deviceId).run();
+    if (!rejected.meta || Number(rejected.meta.changes) !== 1) {
+      return Response.json({ error: 'This approval has already been processed' }, { status: 409 });
+    }
     return Response.json(renderOperatorTask(await getOperatorTask(env.DB, id, licenseId, deviceId)));
   }
   return Response.json({ error: 'Not found' }, { status: 404 });
