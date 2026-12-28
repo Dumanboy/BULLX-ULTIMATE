@@ -23,6 +23,12 @@ const QUERY = `query BullxRecentAlerts($input: AlertsInput) {
 
 export async function runFortaWatcher({ task, opportunity, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const apiKey = String(env.FORTA_API_KEY || '').trim();
+  if (!apiKey) {
+    return agentResult('FORTA_WATCHER', 'NOT_CONFIGURED', {
+      reason: 'Forta GraphQL alerts require an active subscription or trial and an API key.',
+      window: 'last 60 minutes',
+    });
+  }
   const chainId = chainIdFor(task?.chain ?? opportunity?.chain ?? opportunity?.chainId);
   const addresses = [...new Set([
     tokenDetails(opportunity, 'input', task, env).address,
@@ -43,7 +49,7 @@ export async function runFortaWatcher({ task, opportunity, env = process.env, fe
     const payload = await fetchJson('https://api.forta.network/graphql', {
       method: 'POST',
       headers: {
-        ...(apiKey ? { authorization: 'Bearer ' + apiKey } : {}),
+        authorization: 'Bearer ' + apiKey,
         'content-type': 'application/json',
         accept: 'application/json',
       },
