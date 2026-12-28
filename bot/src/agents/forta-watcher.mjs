@@ -23,12 +23,6 @@ const QUERY = `query BullxRecentAlerts($input: AlertsInput) {
 
 export async function runFortaWatcher({ task, opportunity, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const apiKey = String(env.FORTA_API_KEY || '').trim();
-  if (!apiKey) {
-    return agentResult('FORTA_WATCHER', 'NOT_CONFIGURED', {
-      reason: 'FORTA_API_KEY is not configured in the server secret store.',
-      window: 'last 60 minutes',
-    });
-  }
   const chainId = chainIdFor(task?.chain ?? opportunity?.chain ?? opportunity?.chainId);
   const addresses = [...new Set([
     tokenDetails(opportunity, 'input', task, env).address,
