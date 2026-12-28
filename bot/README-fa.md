@@ -1,4 +1,4 @@
-# BULLX Cloud Monitor 1.11.0
+# BULLX Cloud Monitor 1.12.0
 
 این سرویس Node.js از اپ اندروید جداست. پس از Deploy روی یک میزبان persistent، می‌تواند بدون باز بودن اپ به‌صورت پیوسته Quoteهای API فعلی BULLX را بخواند، ظرفیت قابل‌تأیید Aave/Morpho را بررسی کند، تاریخچه بسازد و هشدار بدهد.
 
@@ -15,9 +15,28 @@
 - اتصال adapter مخزن NadirAliOfficial به نام‌های DEX و metadata مسیرهای BULLX؛ فقط Quoteهای Worker پذیرفته می‌شوند و تخمین سود مخزن قدیمی منبع حقیقت نیست.
 - Flashbots relay primitives در ماژول flashloan شامل eth_callBundle، eth_sendBundle و mev_sendBundle؛ در وضعیت فعلی فقط تراکنش خام از قبل امضاشده را می‌پذیرند و ارسال خاموش است.
 
+## هوش شکارچی: OpenAI Developers + NVIDIA NIM
+
+موتور امتیازدهی قطعی، کیفیت شواهد هر نامزد را در بازهٔ ۰ تا ۱۰۰ رتبه‌بندی می‌کند: حاشیهٔ سود خالص تخمینی، تأیید ظرفیت دقیق وام‌دهنده برای همان دارایی/مقدار، پشتیبانی راهبرد، تفاوت venue/pool، کامل بودن مقدار/نماد و شفافیت مدل هزینه. امتیاز، احتمال سود یا مجوز اجرا نیست و نمی‌تواند از کنترل‌های قطعی عبور کند.
+
+تحلیلگر OpenAI به‌صورت اختیاری از Responses API و خروجی JSON Schema استفاده می‌کند. فراخوانی فقط پس از عبور نامزد از کنترل سود خالص، طبقه‌بندی راهبرد و ظرفیت وام انجام می‌شود و فقط metadata محدود بازار را می‌فرستد؛ هیچ private key، wallet credential، activation code یا intent خام ارسال نمی‌شود. درخواست‌ها با store=false هستند. خروجی AI صرفاً توضیح ریسک/کمبود داده است و حق تغییر score، quote، ظرفیت یا مجوز اجرا ندارد.
+
+ترتیب انتخاب ارائه‌دهنده:
+1. OpenAI Responses در صورت وجود OPENAI_API_KEY
+2. NVIDIA NIM در صورت تنظیم کامل سه متغیر خودش
+3. BULLX Worker AI به‌عنوان fallback
+
+متغیرهای OpenAI:
+- OPENAI_API_KEY (اجباری برای فعال‌سازی)
+- OPENAI_MODEL (اختیاری؛ پیش‌فرض gpt-6.3-astra)
+- OPENAI_BASE_URL (اختیاری؛ پیش‌فرض https://api.openai.com/v1)
+- BOT_AI_MIN_SCORE (اختیاری؛ حداقل امتیاز برای ارسال درخواست AI، پیش‌فرض 70)
+
+کلید را در OpenAI Developers بساز و فقط در Railway → Service → Variables/Secrets ثبت کن؛ در GitHub، Base44، Android یا Chat قرار نده.
+
 ## NVIDIA NIM (اختیاری)
 
-سرویس خلاصه‌سازی تلگرام در صورت وجود هر سه متغیر زیر، ابتدا از NVIDIA NIM با API سازگار OpenAI استفاده می‌کند:
+سرویس خلاصه‌سازی تلگرام در صورت نبود OpenAI یا دسترس‌نبودن آن، در صورت وجود هر سه متغیر زیر از NVIDIA NIM با API سازگار OpenAI استفاده می‌کند:
 
 - NVIDIA_NIM_BASE_URL
 - NVIDIA_NIM_API_KEY
@@ -52,9 +71,9 @@ Worker مالی موجود فقط Aave V3 و Morpho Blue را به‌صورت re
 
 ## متغیرهای محیطی
 
-BULLX_API_BASE_URL, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, NVIDIA_NIM_BASE_URL, NVIDIA_NIM_API_KEY, NVIDIA_NIM_MODEL, BOT_AI_TELEGRAM_BRIEF, BOT_ENABLED, BOT_SCAN_INTERVAL_MS, BOT_CAPACITY_REFRESH_MS, BOT_MIN_NET_PROFIT_USD, BOT_MIN_NET_PROFIT_PERCENT, BOT_ALERT_COOLDOWN_MS, BOT_MAX_ALERTS_PER_HOUR, BOT_CONTROL_TOKEN, BOT_DATA_DIR, BOT_PAIR_WHITELIST, BOT_PAIR_BLACKLIST, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+BULLX_API_BASE_URL, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, OPENAI_API_KEY, OPENAI_MODEL, OPENAI_BASE_URL, BOT_AI_MIN_SCORE, NVIDIA_NIM_BASE_URL, NVIDIA_NIM_API_KEY, NVIDIA_NIM_MODEL, BOT_AI_TELEGRAM_BRIEF, BOT_ENABLED, BOT_SCAN_INTERVAL_MS, BOT_CAPACITY_REFRESH_MS, BOT_MIN_NET_PROFIT_USD, BOT_MIN_NET_PROFIT_PERCENT, BOT_ALERT_COOLDOWN_MS, BOT_MAX_ALERTS_PER_HOUR, BOT_CONTROL_TOKEN, BOT_DATA_DIR, BOT_PAIR_WHITELIST, BOT_PAIR_BLACKLIST, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
 
-کد فعال‌سازی/شناسه دستگاه، کلید NVIDIA و کلید Telegram را فقط به‌صورت Secret در محیط سرویس قرار دهید. کلید خصوصی کیف پول اصلاً برای این سرویس لازم نیست؛ این پروژه متغیر PRIVATE_KEY یا مسیر امضا ندارد.
+کد فعال‌سازی/شناسه دستگاه، کلید OpenAI، کلید NVIDIA و کلید Telegram را فقط به‌صورت Secret در محیط سرویس قرار دهید. کلید خصوصی کیف پول اصلاً برای این سرویس لازم نیست؛ این پروژه متغیر PRIVATE_KEY یا مسیر امضا ندارد.
 
 ## راه‌اندازی Railway
 
