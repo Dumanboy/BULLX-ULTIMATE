@@ -32,9 +32,11 @@ test('round-robin work leasing permits multiple parallel tasks per chain', () =>
   const d = picker.next();
 
   assert.deepEqual([a.chain, b.chain, c.chain, d.chain], ['bsc', 'bsc', 'bsc', 'ethereum']);
-  assert.equal(picker.next().chain, 'polygon');
+  const polygon = picker.next();
+  assert.equal(polygon.chain, 'polygon');
   assert.equal(picker.next(), null, 'every available task has been leased');
 
+  picker.release(polygon);
   picker.release(b);
   const next = picker.next();
   assert.equal(next.chain, 'bsc');
