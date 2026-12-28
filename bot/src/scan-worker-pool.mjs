@@ -203,7 +203,8 @@ export function createScanWorkerPool({
         try { onWorkerFinish(workerId, claim, active.size); } catch {}
       }
 
-      const remaining = Math.max(0, Number(intervalMs) - (Date.now() - startedAt));
+      const workerIntervalMs = Math.max(1, Number.isFinite(Number(intervalMs)) ? Math.max(0, Number(intervalMs)) : 750);
+      const remaining = Math.max(0, workerIntervalMs - (Date.now() - startedAt));
       if (remaining > 0 && !stopped && workerId < desiredWorkers) await sleepFn(remaining);
     }
   }
