@@ -8,6 +8,7 @@ The Cloud Monitor no longer uses the old single-task sequential loop. It leases 
 
 - Initial target: BOT_SCAN_WORKERS, or max(24, available CPU parallelism × BOT_SCAN_WORKERS_PER_CPU).
 - Default BOT_SCAN_WORKERS_PER_CPU: 12.
+- Backpressure recovery floor: BOT_SCAN_WORKERS_MIN (default 1).
 - Maximum available worker slots: the number of unique configured scan tasks (there is no arbitrary global 8-worker cap).
 - If more tasks are configured, the pool can scale up one worker after each BOT_SCAN_SCALE_UP_AFTER stable successful scans (default 20).
 - Default per-worker pause: BOT_SCAN_INTERVAL_MS=750 ms, with a minimum 250 ms.

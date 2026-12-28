@@ -368,7 +368,7 @@ async function runLoop() {
   scanWorkerPool = createScanWorkerPool({
     concurrency: initialWorkers,
     maxConcurrency: taskCount,
-    minConcurrency: Math.min(4, taskCount),
+    minConcurrency: Math.min(taskCount, Math.max(1, Math.trunc(Number(process.env.BOT_SCAN_WORKERS_MIN || 1)))),
     intervalMs: SCAN_INTERVAL_MS,
     idlePollMs: 100,
     backoffMs: Math.max(1_000, Number(process.env.BOT_SCAN_BACKOFF_MS || 2_000)),
