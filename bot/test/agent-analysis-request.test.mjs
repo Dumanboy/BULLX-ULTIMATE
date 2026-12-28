@@ -15,6 +15,8 @@ const validPayload = {
     sell: { pool: '0x0000000000000000000000000000000000000022' },
     netProfitUsd: '1.25',
     netProfitPercent: '0.8',
+    positiveNet: true,
+    profitability: 'ESTIMATED_NET_PROFIT',
   },
 };
 
