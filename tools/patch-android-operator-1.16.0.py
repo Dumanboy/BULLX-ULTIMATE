@@ -19,6 +19,31 @@ if main.count(enum_old) != 1:
 main = main.replace(enum_old, 'WORKER("اپراتور")', 1)
 
 main = main.replace("Page.AI", "Page.WORKER")
+
+# The AI conversation screen and its private-provider-key controls are removed from the Android UI.
+ai_start = main.find("@Composable\\nprivate fun AiScreen(")
+scan_start = main.find("@Composable\\nprivate fun ScanScreen(", ai_start)
+if ai_start < 0 or scan_start < 0:
+    raise SystemExit("AI composable boundaries were not found")
+main = main[:ai_start] + main[scan_start:]
+
+ai_state = '''    val messages = remember { mutableStateListOf<ChatMessage>() }
+    var chatInput by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var selectedAiProvider by remember(context) { mutableStateOf(SecurePrefs.selectedAiProvider(context)) }
+    var aiApiKeyDraft by remember(selectedAiProvider) { mutableStateOf("") }
+    var aiApiKeyConfigured by remember(context, selectedAiProvider) {
+        mutableStateOf(selectedAiProvider != "BULLX" && SecurePrefs.aiProviderKey(context, selectedAiProvider).isNotBlank())
+    }
+'''
+if main.count(ai_state) != 1:
+    raise SystemExit("AI-only local state block was not found exactly once")
+main = main.replace(ai_state, "", 1)
+
+main = main.replace("تحلیل با BULLX AI", "ارسال گزارش به اپراتور عمومی")
+main = main.replace("خلاصهٔ محدودشده برای تحلیل AI ارسال خواهد شد", "خلاصهٔ محدودشده برای تحلیل اپراتور ارسال خواهد شد")
+main = main.replace('MetricTile("AI Service"', 'MetricTile("موتور اپراتور"')
+
 report_nav = 'onAnalyze = { page = Page.WORKER }'
 if report_nav not in main:
     raise SystemExit("Reports analysis navigation did not migrate to Worker")
@@ -48,6 +73,10 @@ worker_route = '''                    Page.WORKER -> WorkerOperatorScreen(
 '''
 main = main[:route_start] + worker_route + main[settings_start:]
 
+if "private fun AiScreen(" in main:
+    raise SystemExit("Legacy AI screen composable remains")
+if "Page.AI" in main:
+    raise SystemExit("Legacy AI navigation reference remains")
 if "Page.WORKER -> Icons.Filled.SmartToy" not in main:
     raise SystemExit("Bottom navigation Worker icon mapping is missing")
 if "Page.AI" in main:
