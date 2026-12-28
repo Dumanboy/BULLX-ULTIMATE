@@ -21,8 +21,8 @@ main = main.replace(enum_old, 'WORKER("اپراتور")', 1)
 main = main.replace("Page.AI", "Page.WORKER")
 
 # The AI conversation screen and its private-provider-key controls are removed from the Android UI.
-ai_start = main.find("@Composable\\nprivate fun AiScreen(")
-scan_start = main.find("@Composable\\nprivate fun ScanScreen(", ai_start)
+ai_start = main.find("@Composable\nprivate fun AiScreen(")
+scan_start = main.find("@Composable\nprivate fun ScanScreen(", ai_start)
 if ai_start < 0 or scan_start < 0:
     raise SystemExit("AI composable boundaries were not found")
 main = main[:ai_start] + main[scan_start:]
