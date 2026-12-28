@@ -1,11 +1,11 @@
 # BULLX Cloud Monitor 1.11.0
 
-این سرویس Node.js از اپ اندروید جداست. پس از Deploy روی یک میزبان persistent، می‌تواند بدون باز بودن اپ به‌صورت پیوسته Quoteهای API فعلی BULLX را بخواند، ظرفیت قابل‌تأیید Aave/Morpho را بررسی کند، تاریخچه بسازد و هشدار بدهد. این سورس در این تغییر Deploy نشده و هنوز در حال اجرا نیست.
+این سرویس Node.js از اپ اندروید جداست. پس از Deploy روی یک میزبان persistent، می‌تواند بدون باز بودن اپ به‌صورت پیوسته Quoteهای API فعلی BULLX را بخواند، ظرفیت قابل‌تأیید Aave/Morpho را بررسی کند، تاریخچه بسازد و هشدار بدهد.
 
 ## قابلیت‌های پیاده‌سازی‌شده
 
 - دریافت شش شبکه EVM و همه جفت‌ها، جهت‌ها و اندازه‌هایی که API در GET /api/scan-options منتشر می‌کند.
-- فیلتر whitelist/blacklist جفت‌ها با BOT_PAIR_WHITELIST و BOT_PAIR_BLACKLIST؛ مقادیر comma-separated مانند WETH/USDC یا arbitrum:WETH/USDC.
+- فیلتر whitelist/blacklist جفت‌ها با BOT_PAIR_WHITELIST و BOT_PAIR_BLACKLIST.
 - اسکن Quote با حداقل فاصله ۱۵٫۵ ثانیه بین درخواست‌های اسکن، مطابق rate-limit فعلی Worker.
 - طبقه‌بندی Cross-DEX و Fee-tier فقط وقتی metadata واقعی venue/pool/fee از API برگردد.
 - فیلتر سود خالص برحسب USD و درصد؛ تأیید ظرفیت وام فقط بر اساس شاهد صریح API برای Aave V3 یا Morpho Blue Flash Loan.
@@ -13,6 +13,17 @@
 - گزارش /analytics شامل quote replay، pass-rate، mean/median/p95، بدترین Quote منفی و threshold heuristic با holdout زمانی ۷۰/۳۰.
 - cooldown هشدار، سقف هشدار ساعتی، Telegram، توقف/ادامه کنترل‌شده و health/status endpoint.
 - اتصال adapter مخزن NadirAliOfficial به نام‌های DEX و metadata مسیرهای BULLX؛ فقط Quoteهای Worker پذیرفته می‌شوند و تخمین سود مخزن قدیمی منبع حقیقت نیست.
+- Flashbots relay primitives در ماژول flashloan شامل eth_callBundle، eth_sendBundle و mev_sendBundle؛ در وضعیت فعلی فقط تراکنش خام از قبل امضاشده را می‌پذیرند و ارسال خاموش است.
+
+## NVIDIA NIM (اختیاری)
+
+سرویس خلاصه‌سازی تلگرام در صورت وجود هر سه متغیر زیر، ابتدا از NVIDIA NIM با API سازگار OpenAI استفاده می‌کند:
+
+- NVIDIA_NIM_BASE_URL
+- NVIDIA_NIM_API_KEY
+- NVIDIA_NIM_MODEL
+
+اگر هرکدام تنظیم نشده باشد یا NIM در دسترس نباشد، خلاصه‌ساز فعلی BULLX Worker استفاده می‌شود. هیچ کلید NVIDIA به Base44، Android، log یا GitHub ارسال/ذخیره نمی‌شود؛ فقط در Railway → Service → Variables/Secrets ثبت شود. NIM صرفاً توضیح و رتبه‌بندی دادهٔ sanitized را انجام می‌دهد؛ منبع قیمت/ظرفیت نیست و هیچ مجوز امضا یا اجرای معامله ندارد.
 
 ## وضعیت راهبردها
 
@@ -20,11 +31,11 @@
 |---|---|---|
 | Cross-DEX | Quote-only؛ وابسته به پاسخ API | مقایسه venue/poolهای متفاوت در همان جفت و شبکه |
 | Fee-tier | Quote-only؛ مشروط | همان DEX با fee tier متفاوت که باید صریح در پاسخ API باشد |
-| NadirAliOfficial adapter | متصل به Quote Pipeline؛ فقط‌خواندنی | نگاشت Uniswap V2/V3، SushiSwap، Balancer، Curve و DODO؛ قرارداد/امضاکننده قدیمی وارد BULLX نشده است |
+| NadirAliOfficial adapter | متصل به Quote Pipeline؛ فقط‌خوانی | نگاشت Uniswap V2/V3، SushiSwap، Balancer، Curve و DODO؛ قرارداد/امضاکننده قدیمی وارد BULLX نشده است |
+| Flashbots / MEV-Share | Source-level relay builders | شبیه‌سازی و ساخت payload موجود؛ ارسال و event-stream listener هنوز فعال نیست |
 | Triangular | خاموش | API فعلی سه Quote پیوسته و خروجی هر مرحله را ارائه نمی‌کند |
 | New-pool radar | خاموش | ایندکسر رویداد Factory و کنترل honeypot/sell-test متصل نیست |
 | Historical replay | فعال روی نمونه‌های ذخیره‌شده | بازپخش Quote است؛ Fill یا P/L تحقق‌یافته نیست |
-| Parameter calibration | heuristic | پیشنهاد آستانه از داده holdout؛ به‌صورت خودکار پارامتر live را تغییر نمی‌دهد |
 
 ## ظرفیت فلش‌لون و وضعیت Finance
 
@@ -39,35 +50,23 @@ Worker مالی موجود فقط Aave V3 و Morpho Blue را به‌صورت re
 - GET /integrations: وضعیت adapter مخزن NadirAliOfficial و حالت اتصال Quote-only؛ اطلاعات حساس ندارد.
 - POST /control/pause و /control/resume: نیازمند توکن کنترل.
 
-برای حفظ تاریخچه بعد از redeploy، Railway Volume را به /data متصل و BOT_DATA_DIR=/data تنظیم کنید. بدون volume، فایل‌های runtime ممکن است با جایگزینی کانتینر از بین بروند.
-
 ## متغیرهای محیطی
 
-BULLX_API_BASE_URL, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, BOT_AI_TELEGRAM_BRIEF, BOT_ENABLED, BOT_SCAN_INTERVAL_MS, BOT_CAPACITY_REFRESH_MS, BOT_MIN_NET_PROFIT_USD, BOT_MIN_NET_PROFIT_PERCENT, BOT_ALERT_COOLDOWN_MS, BOT_MAX_ALERTS_PER_HOUR, BOT_CONTROL_TOKEN, BOT_DATA_DIR, BOT_PAIR_WHITELIST, BOT_PAIR_BLACKLIST, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+BULLX_API_BASE_URL, BULLX_ACCESS_CODE, BULLX_DEVICE_ID, NVIDIA_NIM_BASE_URL, NVIDIA_NIM_API_KEY, NVIDIA_NIM_MODEL, BOT_AI_TELEGRAM_BRIEF, BOT_ENABLED, BOT_SCAN_INTERVAL_MS, BOT_CAPACITY_REFRESH_MS, BOT_MIN_NET_PROFIT_USD, BOT_MIN_NET_PROFIT_PERCENT, BOT_ALERT_COOLDOWN_MS, BOT_MAX_ALERTS_PER_HOUR, BOT_CONTROL_TOKEN, BOT_DATA_DIR, BOT_PAIR_WHITELIST, BOT_PAIR_BLACKLIST, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
 
-کد فعال‌سازی/شناسه دستگاه و کلید Telegram را فقط به‌صورت Secret در محیط سرویس قرار دهید. کلید خصوصی کیف پول اصلاً برای این سرویس لازم نیست؛ این پروژه متغیر PRIVATE_KEY یا مسیر امضا ندارد.
+کد فعال‌سازی/شناسه دستگاه، کلید NVIDIA و کلید Telegram را فقط به‌صورت Secret در محیط سرویس قرار دهید. کلید خصوصی کیف پول اصلاً برای این سرویس لازم نیست؛ این پروژه متغیر PRIVATE_KEY یا مسیر امضا ندارد.
 
 ## راه‌اندازی Railway
 
-1. Repository Dumanboy/BULLX-ULTIMATE را به‌عنوان Persistent Service از شاخه موردنظر Deploy کنید.
+1. سرویس persistent موجود را از شاخهٔ موردنظر Deploy کنید.
 2. BULLX_ACCESS_CODE و BULLX_DEVICE_ID را فقط در Secretهای سرویس ثبت کنید؛ آنها را در Chat یا Source کنترل نسخه قرار ندهید.
-3. BOT_CONTROL_TOKEN قوی بسازید؛ BOT_ENABLED=true قرار دهید؛ برای نگهداری تاریخچه Volume را به /data متصل کنید.
-4. پس از تأیید /health و /status، Telegram token و chat ID خودتان را در Secretها قرار دهید.
-5. سرویس را در MONITOR_ONLY نگه دارید؛ هیچ مسیر امضا یا ارسال تراکنش در این کد وجود ندارد.
-
-Railway deployment از این مکالمه انجام نشده است. APK نیز اسکن پس‌زمینه مستقل را اجرا نمی‌کند؛ ۲۴ساعته شدن سرویس نیازمند Deploy جداگانه و تنظیم Secretها در محیط هاست است.
+3. NVIDIA_NIM_BASE_URL، NVIDIA_NIM_API_KEY و NVIDIA_NIM_MODEL را در صورت استفاده در Railway Variables/Secrets ثبت کنید.
+4. BOT_CONTROL_TOKEN قوی بسازید؛ BOT_ENABLED=true قرار دهید؛ برای نگهداری تاریخچه Volume را به /data متصل کنید.
+5. پس از تأیید /health و /status، Telegram token و chat ID خودتان را در Secretها قرار دهید.
+6. سرویس را در MONITOR_ONLY نگه دارید؛ هیچ مسیر امضا یا ارسال تراکنش در این کد وجود ندارد.
 
 ## آزمون
 
-npm ci
 npm run test:bot
 
-هر Quote یک تخمین است. رقابت، گس و هزینه L1، اسلیپیج واقعی، MEV، تغییر state، latency و revert می‌توانند نتیجه را تغییر دهند. این ماژول ممیزی امنیتی یا توصیه مالی نیست.
-
-
-## گزارش تلگرام با Astra
-
-- برای هر نامزد واجدشرایط، مانیتور می‌تواند از مسیر احراز هویت‌شدهٔ `/api/ai` یک خلاصهٔ فارسی کوتاه بگیرد و به همان پیام تلگرام اضافه کند.
-- مسیر AI از Worker فعال استفاده می‌کند؛ پس `AI_GATEWAY_API_KEY` فقط باید به‌صورت Secret در Cloudflare Worker با نام `AI_GATEWAY_API_KEY` ثبت شود. کلید را در Android، GitHub یا متن پیام تلگرام قرار ندهید.
-- برای خاموش‌کردن خلاصه‌سازی AI پیام‌های تلگرام، `BOT_AI_TELEGRAM_BRIEF=false` را در محیط سرویس قرار دهید. فراخوانی فقط پس از عبور نامزد از فیلترهای سود خالص و ظرفیت تأییدشده انجام می‌شود.
-- این خلاصه‌سازی توضیحی است؛ مانیتور همچنان `MONITOR_ONLY` می‌ماند و امضا یا ارسال معامله انجام نمی‌دهد.
+هر Quote یک تخمین است. رقابت، گس و هزینه L1، اسلیپیج واقعی، MEV، تغییر state، latency و revert می‌توانند نتیجه را تغییر دهند.
