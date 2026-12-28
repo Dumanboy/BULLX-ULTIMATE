@@ -1,0 +1,29 @@
+name: Test BULLX Cloudflare Worker
+on:
+  push:
+    branches:
+      - 'feat/**'
+      - main
+    paths:
+      - 'cloudflare/**'
+      - '.github/workflows/test-cloudflare.yml'
+  pull_request:
+    paths:
+      - 'cloudflare/**'
+      - '.github/workflows/test-cloudflare.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check worker and operator module
+        run: |
+          node --check cloudflare/worker.js
+          node --check cloudflare/operator-module.js
+      - name: Run operator module tests
+        run: node --test cloudflare/operator-module.test.mjs
