@@ -27,6 +27,7 @@ const INTERNAL_SERVICE_TOKEN = process.env.BULLX_INTERNAL_SERVICE_TOKEN || '';
 const PORT = Number(process.env.PORT || 8080);
 const SCAN_INTERVAL_MS = Math.max(250, Number(process.env.BOT_SCAN_INTERVAL_MS || 750));
 const SCAN_WORKERS_PER_CPU = Math.max(1, Number(process.env.BOT_SCAN_WORKERS_PER_CPU || 12));
+const SCAN_WORKER_BONUS = Math.max(0, Math.trunc(Number(process.env.BOT_SCAN_WORKER_BONUS ?? 1)));
 const CAPACITY_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_CAPACITY_REFRESH_MS || 120_000));
 const CAPACITY_WATCHER_INTERVAL_MS = Math.max(12_500, Number(process.env.BOT_CAPACITY_WATCHER_INTERVAL_MS || 15_000));
 // Hard USD 5 net-profit floor; environment values may raise but never lower it.
@@ -405,6 +406,7 @@ async function runLoop() {
     taskCount,
     cpuCount: availableParallelism(),
     defaultPerCpu: SCAN_WORKERS_PER_CPU,
+    bonusWorkers: SCAN_WORKER_BONUS,
   });
   const taskPicker = createChainAwareTaskPicker(() => tasks, { maxPerChain: maxTasksPerChain });
   scanWorkerPool = createScanWorkerPool({
@@ -462,6 +464,7 @@ async function runLoop() {
   });
   log('scan_worker_pool_started', {
     configuredWorkers: initialWorkers,
+    extraDefaultWorkers: SCAN_WORKER_BONUS,
     maxAvailableWorkers: taskCount,
     maxTasksPerChain,
     chains: state.chains.length,
