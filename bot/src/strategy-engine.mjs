@@ -34,7 +34,7 @@ export function classifyOpportunity(opportunity, context = {}) {
 
 export function evaluateStrategyOpportunity(opportunity, options = {}) {
   const strategy = classifyOpportunity(opportunity, { chain: options.chain });
-  const economics = evaluateNetOpportunity(opportunity, options.minNetProfitUsd ?? 0, options.minNetProfitPercent ?? 0);
+  const economics = evaluateNetOpportunity(opportunity, options.minNetProfitUsd ?? 5, options.minNetProfitPercent ?? 0);
   const upstream = inspectNadirOpportunity(opportunity);
   if (strategy === 'UNCLASSIFIED') return { eligible: false, strategy, reason: 'STRATEGY_METADATA_INCOMPLETE', economics, upstream };
   if (!economics.eligible) return { eligible: false, strategy, reason: economics.reason, economics, upstream };
