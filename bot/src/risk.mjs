@@ -171,7 +171,7 @@ function addProviderCandidate(candidates, opportunity, providerName, asset, feeI
   const capacity = capacityForAsset(opportunity, asset);
   if (!capacity.available) return;
   const economics = providerEconomics(opportunity, feeInfo.rate);
-  if (!economics || economics.adjustedNetProfitUsd < 5 || economics.adjustedNetProfitPercent < 0) return;
+  if (!economics || economics.adjustedNetProfitUsd <= 0 || economics.adjustedNetProfitPercent < 0) return;
   candidates.push({
     available: true,
     reason: 'PROVIDER_CAPACITY_AND_FEE_CONFIRMED',
@@ -190,7 +190,7 @@ export function hasSupportedFlashCapacity(opportunity, snapshot, options = {}) {
   if (aave.available) {
     const baseNetUsd = finiteNumber(opportunity?.netProfitUsd);
     const baseNetPercent = finiteNumber(opportunity?.netProfitPercent);
-    if (baseNetUsd !== null && baseNetPercent !== null && baseNetUsd >= 5 && baseNetPercent >= 0) {
+    if (baseNetUsd !== null && baseNetPercent !== null && baseNetUsd > 0 && baseNetPercent >= 0) {
       candidates.push({
         ...aave,
         provider: 'Aave V3',
