@@ -28,7 +28,8 @@ const PORT = Number(process.env.PORT || 8080);
 const SCAN_INTERVAL_MS = Math.max(250, Number(process.env.BOT_SCAN_INTERVAL_MS || 750));
 const SCAN_WORKERS_PER_CPU = Math.max(1, Number(process.env.BOT_SCAN_WORKERS_PER_CPU || 12));
 const SCAN_WORKER_BONUS = Math.max(0, Math.trunc(Number(process.env.BOT_SCAN_WORKER_BONUS ?? 1)));
-const CAPACITY_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_CAPACITY_REFRESH_MS || 120_000));
+const CAPACITY_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_CAPACITY_REFRESH_MS || 90_000));
+const CAPACITY_MAX_AGE_MS = Math.max(30_000, Number(process.env.BOT_CAPACITY_MAX_AGE_MS || 180_000));
 const CAPACITY_WATCHER_INTERVAL_MS = Math.max(12_500, Number(process.env.BOT_CAPACITY_WATCHER_INTERVAL_MS || 15_000));
 // Hard USD 5 net-profit floor; environment values may raise but never lower it.
 const MIN_NET_USD = Math.max(5, Number(process.env.BOT_MIN_NET_PROFIT_USD ?? 5));
@@ -130,8 +131,8 @@ function buildTasks(chains) {
         const amountsA = Array.isArray(a.amounts) ? a.amounts : [];
         const amountsB = Array.isArray(b.amounts) ? b.amounts : [];
         const directions = [
-          ...amountsA.map((amount) => ({ tokenIn: a.symbol, tokenOut: b.symbol, amount })),
-          ...amountsB.map((amount) => ({ tokenIn: b.symbol, tokenOut: a.symbol, amount })),
+          ...amountsA.map((amount) => ({ tokenIn: a.symbol, tokenOut: b.symbol, tokenInAddress: a.address, tokenOutAddress: b.address, amount })),
+          ...amountsB.map((amount) => ({ tokenIn: b.symbol, tokenOut: a.symbol, tokenInAddress: b.address, tokenOutAddress: a.address, amount })),
         ];
         for (const direction of directions) {
           if (direction.amount === undefined || direction.amount === null || direction.amount === '') continue;
@@ -223,7 +224,11 @@ async function handleScanResult(task, result) {
   await appendScanSample(DATA_DIR, { chain: task.chain, pair: task.pair, taskAmount: task.amount, opportunities });
   const capacity = state.providerSnapshots[task.chain] || null;
   let confirmed = 0;
-  for (const opportunity of opportunities) {
+  for (const rawOpportunity of opportunities) {
+    const opportunity = {
+      ...rawOpportunity,
+      inputTokenAddress: rawOpportunity?.inputTokenAddress || task.tokenInAddress || null,
+    };
     const nadirRoute = inspectNadirOpportunity(opportunity);
     if (nadirRoute.compatible) state.totalNadirCompatibleCandidates += 1;
     const manuelRoute = BOT_MANUEL_FLASH_ARB_ENABLED
@@ -243,7 +248,7 @@ async function handleScanResult(task, result) {
     const aaveCapacity = manuelRoute ? hasAaveFlashCapacity(opportunity, capacity?.aave) : null;
     const capacityCheck = manuelRoute
       ? (aaveCapacity.available ? { ...aaveCapacity, provider: 'Aave V3' } : aaveCapacity)
-      : hasSupportedFlashCapacity(opportunity, capacity);
+      : hasSupportedFlashCapacity(opportunity, capacity, { maxAgeMs: CAPACITY_MAX_AGE_MS });
     if (!capacityCheck.available) continue;
     confirmed += 1;
     state.totalCapacityConfirmed += 1;
@@ -506,6 +511,39 @@ function publicCapacityWatcherStats() {
   };
 }
 
+function publicCapacityDiagnostics(now = Date.now()) {
+  const sources = [];
+  for (const chain of state.chains) {
+    const snapshot = state.providerSnapshots[chain.id];
+    for (const [source, payload, timestampField] of [
+      ['AAVE_V3', snapshot?.aave, 'observedAt'],
+      ['FLASH_PROVIDERS', snapshot?.providers, 'checkedAt'],
+    ]) {
+      let status = 'MISSING';
+      let ageMs = null;
+      let observedAt = null;
+      if (payload?.error) status = 'ERROR';
+      else if (payload) {
+        const timestamp = Date.parse(String(payload[timestampField] || ''));
+        if (!Number.isFinite(timestamp)) status = 'TIMESTAMP_MISSING';
+        else {
+          ageMs = now - timestamp;
+          observedAt = new Date(timestamp).toISOString();
+          status = ageMs < -30_000 ? 'TIMESTAMP_INVALID'
+            : ageMs > CAPACITY_MAX_AGE_MS ? 'STALE' : 'FRESH';
+          ageMs = Math.max(0, ageMs);
+        }
+      }
+      sources.push({ chain: chain.id, source, status, ageMs, observedAt });
+    }
+  }
+  const counts = sources.reduce((out, item) => {
+    out[item.status] = (out[item.status] || 0) + 1;
+    return out;
+  }, {});
+  return { maxAgeMs: CAPACITY_MAX_AGE_MS, freshSources: counts.FRESH || 0, staleSources: (counts.STALE || 0) + (counts.TIMESTAMP_MISSING || 0) + (counts.TIMESTAMP_INVALID || 0), errorSources: counts.ERROR || 0, missingSources: counts.MISSING || 0, sources };
+}
+
 function safeStatus() {
   return {
     ...state,
@@ -530,6 +568,8 @@ function safeStatus() {
     },
     scanWorkerModel: 'TASK_COUNT_BOUNDED_ADAPTIVE_POOL',
     capacityRefreshMs: CAPACITY_REFRESH_MS,
+    capacityMaxAgeMs: CAPACITY_MAX_AGE_MS,
+    capacityDiagnostics: publicCapacityDiagnostics(),
     minimumNetProfitUsd: MIN_NET_USD,
     minimumNetProfitPercent: MIN_NET_PERCENT,
     pairWhitelistCount: PAIR_WHITELIST.size,
@@ -593,7 +633,8 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
-      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, scanWorkers: publicScanWorkerStats(), capacityWatcher: publicCapacityWatcherStats(), totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, configuredEngineCount: tradingEngineConfigStatus(process.env).filter((row) => row.configured).length, engineCount: tradingEngineConfigStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
+      const capacityHealth = publicCapacityDiagnostics();
+      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, capacityFreshSources: capacityHealth.freshSources, capacityStaleSources: capacityHealth.staleSources, capacityErrorSources: capacityHealth.errorSources, capacityMissingSources: capacityHealth.missingSources, scanWorkers: publicScanWorkerStats(), capacityWatcher: publicCapacityWatcherStats(), totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, configuredEngineCount: tradingEngineConfigStatus(process.env).filter((row) => row.configured).length, engineCount: tradingEngineConfigStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
       return;
     }
     if (req.method === 'GET' && (url.pathname === '/status' || url.pathname === '/analytics')) {

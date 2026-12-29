@@ -14,7 +14,7 @@ export function createBullxWorkerConnector(request) {
     async scan(task) {
       const result = await request('/api/scan', {
         method: 'POST',
-        body: { chain: task.chain, tokenIn: task.tokenIn, tokenOut: task.tokenOut, amount: task.amount },
+        body: { chain: task.chain, tokenIn: task.tokenIn, tokenOut: task.tokenOut, tokenInAddress: task.tokenInAddress, tokenOutAddress: task.tokenOutAddress, amount: task.amount },
         timeoutMs: 40_000,
       });
       if (!Array.isArray(result?.opportunities)) throw new Error('BULLX scan response is malformed');

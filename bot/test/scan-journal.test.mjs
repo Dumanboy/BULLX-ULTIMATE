@@ -20,3 +20,17 @@ test('journal stores sanitized quote records but no request credentials', async 
     assert.equal(raw.includes('privateKey'), false);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('concurrent journal appends remain complete and ordered through compaction', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'bullx-journal-concurrent-'));
+  try {
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(path.join(dir, 'quote-history.jsonl'), 'x'.repeat(8 * 1024 * 1024 + 128), { encoding: 'utf8', mode: 0o600 });
+    await Promise.all(Array.from({ length: 60 }, (_, index) =>
+      appendScanSample(dir, { chain: 'base', pair: 'USDC/WETH', taskAmount: String(index),
+        opportunities: [{ inputToken: 'USDC', outputToken: 'WETH', inputAmount: String(index + 1) }] })));
+    const records = await readScanSamples(dir);
+    assert.equal(records.length, 60);
+    assert.deepEqual(records.map((record) => record.taskAmount), Array.from({ length: 60 }, (_, index) => String(index)));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

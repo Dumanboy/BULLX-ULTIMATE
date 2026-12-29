@@ -23,18 +23,48 @@ export function evaluateNetOpportunity(opportunity, minNetProfitUsd = 5, minNetP
   return { eligible: true, reason: 'ESTIMATED_NET_PROFIT', netUsd, netPercent };
 }
 
-export function hasAaveFlashCapacity(opportunity, liquiditySnapshot) {
+function inspectSnapshotFreshness(snapshot, timestampField, { now = Date.now(), maxAgeMs = 180_000 } = {}) {
+  if (!snapshot || typeof snapshot !== 'object') return { fresh: false, reason: 'SNAPSHOT_MISSING', ageMs: null, observedAt: null };
+  const observedAt = snapshot[timestampField];
+  const timestamp = Date.parse(String(observedAt || ''));
+  if (!Number.isFinite(timestamp)) return { fresh: false, reason: 'SNAPSHOT_TIMESTAMP_MISSING', ageMs: null, observedAt: null };
+  const ageMs = now - timestamp;
+  if (ageMs < -30_000) return { fresh: false, reason: 'SNAPSHOT_TIMESTAMP_IN_FUTURE', ageMs, observedAt: new Date(timestamp).toISOString() };
+  if (ageMs > maxAgeMs) return { fresh: false, reason: 'SNAPSHOT_STALE', ageMs, observedAt: new Date(timestamp).toISOString() };
+  return { fresh: true, reason: 'SNAPSHOT_FRESH', ageMs: Math.max(0, ageMs), observedAt: new Date(timestamp).toISOString() };
+}
+
+function contractAddress(value) {
+  const address = String(value || '').trim().toLowerCase();
+  return /^0x[a-f0-9]{40}$/.test(address) ? address : null;
+}
+
+export function hasAaveFlashCapacity(opportunity, liquiditySnapshot, options = {}) {
   if (!opportunity || !liquiditySnapshot || !Array.isArray(liquiditySnapshot.assets)) return { available: false, reason: 'AAVE_CAPACITY_SNAPSHOT_MISSING' };
+  const freshness = inspectSnapshotFreshness(liquiditySnapshot, 'observedAt', options);
+  if (!freshness.fresh) return {
+    available: false,
+    reason: freshness.reason === 'SNAPSHOT_STALE' ? 'AAVE_CAPACITY_SNAPSHOT_STALE'
+      : freshness.reason === 'SNAPSHOT_TIMESTAMP_MISSING' ? 'AAVE_CAPACITY_TIMESTAMP_MISSING'
+        : freshness.reason === 'SNAPSHOT_TIMESTAMP_IN_FUTURE' ? 'AAVE_CAPACITY_TIMESTAMP_INVALID'
+          : 'AAVE_CAPACITY_SNAPSHOT_MISSING',
+    observedAt: freshness.observedAt,
+    ageMs: freshness.ageMs,
+  };
   const symbol = String(opportunity.inputToken || '').toUpperCase();
+  const requestedAddress = contractAddress(opportunity.inputTokenAddress);
+  if (!requestedAddress) return { available: false, reason: 'TOKEN_CONTRACT_ADDRESS_MISSING' };
   const asset = liquiditySnapshot.assets.find((item) => String(item.symbol || '').toUpperCase() === symbol);
   if (!asset) return { available: false, reason: 'ASSET_NOT_IN_AAVE_RESERVES' };
+  const reserveAddress = contractAddress(asset.address || asset.asset);
+  if (!reserveAddress || reserveAddress !== requestedAddress) return { available: false, reason: 'AAVE_ASSET_ADDRESS_MISMATCH', asset };
   if (asset.flashLoanEnabled !== true || asset.eligible !== true || asset.meetsApplicationMinimum !== true) return { available: false, reason: 'AAVE_FLASH_LOAN_NOT_ELIGIBLE', asset };
   try {
     const decimals = Number(asset.decimals);
     const amount = parseUnits(opportunity.inputAmount, decimals);
     const available = parseUnits(asset.availableLiquidity, decimals);
     if (amount <= 0n || amount > available) return { available: false, reason: 'AAVE_LIQUIDITY_TOO_LOW', asset };
-    return { available: true, reason: 'AAVE_FLASH_LIQUIDITY_CONFIRMED', asset };
+    return { available: true, reason: 'AAVE_FLASH_LIQUIDITY_CONFIRMED', asset, capacityObservedAt: freshness.observedAt, capacityAgeMs: freshness.ageMs, assetAddress: reserveAddress };
   } catch {
     return { available: false, reason: 'AAVE_CAPACITY_DATA_INVALID', asset };
   }
@@ -48,9 +78,9 @@ function finiteNumber(value) {
 
 function assetMatchesOpportunity(asset, opportunity) {
   if (String(asset?.symbol || '').toUpperCase() !== String(opportunity?.inputToken || '').toUpperCase()) return false;
-  const requestedAddress = String(opportunity?.inputTokenAddress || '').toLowerCase();
-  const providerAddress = String(asset?.address || '').toLowerCase();
-  return !requestedAddress || !providerAddress || requestedAddress === providerAddress;
+  const requestedAddress = contractAddress(opportunity?.inputTokenAddress);
+  const providerAddress = contractAddress(asset?.address || asset?.asset);
+  return Boolean(requestedAddress && providerAddress && requestedAddress === providerAddress);
 }
 
 function verifiedProviderFeeRate(asset) {
@@ -157,9 +187,10 @@ function addProviderCandidate(candidates, opportunity, providerName, asset, feeI
   });
 }
 
-export function hasSupportedFlashCapacity(opportunity, snapshot) {
+export function hasSupportedFlashCapacity(opportunity, snapshot, options = {}) {
   const candidates = [];
-  const aave = hasAaveFlashCapacity(opportunity, snapshot?.aave);
+  const aave = hasAaveFlashCapacity(opportunity, snapshot?.aave, options);
+  const providersFreshness = inspectSnapshotFreshness(snapshot?.providers, 'checkedAt', options);
   if (aave.available) {
     const baseNetUsd = finiteNumber(opportunity?.netProfitUsd);
     const baseNetPercent = finiteNumber(opportunity?.netProfitPercent);
@@ -176,7 +207,7 @@ export function hasSupportedFlashCapacity(opportunity, snapshot) {
     }
   }
 
-  const providers = Array.isArray(snapshot?.providers?.providers) ? snapshot.providers.providers : [];
+  const providers = providersFreshness.fresh && Array.isArray(snapshot?.providers?.providers) ? snapshot.providers.providers : [];
   for (const provider of providers) {
     if (!provider || ['READ_ERROR', 'NOT_DEPLOYED_ON_CHAIN', 'NO_LIQUIDITY'].includes(String(provider.status || '').toUpperCase())) continue;
     const providerName = String(provider.protocol || provider.name || 'Unknown provider');
@@ -193,11 +224,23 @@ export function hasSupportedFlashCapacity(opportunity, snapshot) {
   }
 
   if (!candidates.length) {
+    const staleReasons = new Set(['AAVE_CAPACITY_SNAPSHOT_STALE', 'AAVE_CAPACITY_TIMESTAMP_MISSING', 'AAVE_CAPACITY_TIMESTAMP_INVALID']);
+    if (staleReasons.has(aave.reason) || providersFreshness.reason === 'SNAPSHOT_STALE' || providersFreshness.reason === 'SNAPSHOT_TIMESTAMP_MISSING' || providersFreshness.reason === 'SNAPSHOT_TIMESTAMP_IN_FUTURE') {
+      return {
+        available: false,
+        reason: 'CAPACITY_SNAPSHOT_STALE_OR_UNVERIFIABLE',
+        aaveReason: aave.reason,
+        providerReason: providersFreshness.reason,
+        providerAgeMs: providersFreshness.ageMs,
+      };
+    }
     return {
       available: false,
       reason: aave.reason === 'AAVE_CAPACITY_SNAPSHOT_MISSING' && !snapshot?.providers
         ? 'ALL_PROVIDER_CAPACITY_SNAPSHOTS_MISSING'
         : 'NO_SUPPORTED_PROFITABLE_FLASH_CAPACITY',
+      aaveReason: aave.reason,
+      providerReason: providersFreshness.reason,
     };
   }
   candidates.sort((left, right) => right.adjustedNetProfitUsd - left.adjustedNetProfitUsd);
