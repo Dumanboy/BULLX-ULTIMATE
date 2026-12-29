@@ -37,7 +37,7 @@ test('live execution is hard-disabled until a verified executor and signer exist
   assert.deepEqual(liveExecutionGate(), { enabled: false, reason: 'NO_VERIFIED_DEPLOYED_EXECUTOR_OR_APPROVED_SIGNER' });
 });
 test('Morpho Blue zero-fee flash liquidity validates only with explicit flash-loan evidence', () => {
-  const opportunity = { inputToken: 'WETH', inputAmount: '0.5' };
+  const opportunity = { inputToken: 'WETH', inputAmount: '0.5', netProfitUsd: '6.00', netProfitPercent: '0.50' };
   const snapshot = { aave: { assets: [] }, providers: { providers: [{ protocol: 'Morpho Blue', assets: [
     { symbol: 'WETH', decimals: 18, availableLiquidity: '2.0', source: 'MORPHO_BLUE', borrowType: 'FLASH_LOAN', feeModel: 'ZERO_FEE' }
   ] }] } };
