@@ -17,7 +17,9 @@ test('decision requires metadata and positive net thresholds', () => {
   const op = { ...profitable, buy: { dex: 'Uniswap', pool: '0x1' }, sell: { dex: 'Sushi', pool: '0x2' } };
   assert.equal(evaluateStrategyOpportunity(op).eligible, true);
   assert.equal(evaluateStrategyOpportunity({ ...op, positiveNet: false }).eligible, false);
-  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '0.1' }).reason, 'BELOW_MIN_NET_USD');
+  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '0.01', netProfitPercent: '0.001' }).eligible, true);
+  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '0' }).reason, 'NET_NOT_POSITIVE');
+  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '0.1' }, { minNetProfitUsd: 0.5 }).reason, 'BELOW_MIN_NET_USD');
   assert.equal(evaluateStrategyOpportunity({ ...profitable }).reason, 'STRATEGY_METADATA_INCOMPLETE');
 });
 test('registry labels unsupported strategies as disabled', () => {
