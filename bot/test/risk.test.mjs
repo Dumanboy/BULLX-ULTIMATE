@@ -15,6 +15,8 @@ test('net opportunity requires strictly positive, evaluable net profit', () => {
   assert.equal(evaluateNetOpportunity(base, 0.5, 0.1).eligible, true);
   assert.equal(evaluateNetOpportunity({ ...base, positiveNet: false }).eligible, false);
   assert.equal(evaluateNetOpportunity({ ...base, profitability: 'PARTIAL_ESTIMATE_L1_FEE_MISSING' }).eligible, false);
+  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '0.01', netProfitPercent: '0.001' }).eligible, true);
+  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '0' }).reason, 'NET_NOT_POSITIVE');
   assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '0.10' }, 0.5).eligible, false);
 });
 test('Aave capacity must be flash enabled, eligible, and large enough', () => {
