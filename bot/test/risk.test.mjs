@@ -11,13 +11,15 @@ test('parseUnits rejects excessive decimals and non-numeric inputs', () => {
   assert.throws(() => parseUnits('1e6', 18), /decimal string/);
 });
 test('net opportunity requires strictly positive, evaluable net profit', () => {
-  const base = { positiveNet: true, profitability: 'ESTIMATED_NET_PROFIT', netProfitUsd: '2.50', netProfitPercent: '0.50' };
+  const base = { positiveNet: true, profitability: 'ESTIMATED_NET_PROFIT', netProfitUsd: '6.50', netProfitPercent: '0.50' };
   assert.equal(evaluateNetOpportunity(base, 0.5, 0.1).eligible, true);
   assert.equal(evaluateNetOpportunity({ ...base, positiveNet: false }).eligible, false);
   assert.equal(evaluateNetOpportunity({ ...base, profitability: 'PARTIAL_ESTIMATE_L1_FEE_MISSING' }).eligible, false);
-  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '0.01', netProfitPercent: '0.001' }).eligible, true);
+  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '4.99', netProfitPercent: '0.001' }).reason, 'BELOW_MIN_NET_USD');
+  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '5.00', netProfitPercent: '0.001' }).eligible, true);
+  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '2.50' }, 0).reason, 'BELOW_MIN_NET_USD');
   assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '0' }).reason, 'NET_NOT_POSITIVE');
-  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '0.10' }, 0.5).eligible, false);
+  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '4.99' }, 0.5).eligible, false);
 });
 test('Aave capacity must be flash enabled, eligible, and large enough', () => {
   const opportunity = { inputToken: 'USDC', inputAmount: '100.00' };
