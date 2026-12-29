@@ -17,6 +17,7 @@ import { flashloanProviderStatus } from './flashloan-provider-status.mjs';
 import { probeTradingEngineIntegrations, tradingEngineConfigStatus, tradingEngineSummary } from './engine-integrations.mjs';
 import { authorizeAndParseAgentAnalysis } from './agent-analysis-request.mjs';
 import { createChainAwareTaskPicker, createScanWorkerPool, resolveScanConcurrency } from './scan-worker-pool.mjs';
+import { createCapacityWatcher } from './capacity-watcher.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
@@ -25,7 +26,8 @@ const INTERNAL_SERVICE_TOKEN = process.env.BULLX_INTERNAL_SERVICE_TOKEN || '';
 const PORT = Number(process.env.PORT || 8080);
 const SCAN_INTERVAL_MS = Math.max(250, Number(process.env.BOT_SCAN_INTERVAL_MS || 750));
 const SCAN_WORKERS_PER_CPU = Math.max(1, Number(process.env.BOT_SCAN_WORKERS_PER_CPU || 12));
-const CAPACITY_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_CAPACITY_REFRESH_MS || 600_000));
+const CAPACITY_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_CAPACITY_REFRESH_MS || 120_000));
+const CAPACITY_WATCHER_INTERVAL_MS = Math.max(12_500, Number(process.env.BOT_CAPACITY_WATCHER_INTERVAL_MS || 15_000));
 // Hard USD 5 net-profit floor; environment values may raise but never lower it.
 const MIN_NET_USD = Math.max(5, Number(process.env.BOT_MIN_NET_PROFIT_USD ?? 5));
 const MIN_NET_PERCENT = Math.max(0, Number(process.env.BOT_MIN_NET_PROFIT_PERCENT ?? 0));
@@ -105,6 +107,7 @@ const alertCooldowns = new Map();
 let hourlyAlerts = [];
 let tasks = [];
 let scanWorkerPool = null;
+let capacityWatcher = null;
 let loopStarted = false;
 
 function log(event, details = {}) {
@@ -374,6 +377,21 @@ async function runLoop() {
     }
   }
 
+  capacityWatcher = createCapacityWatcher({
+    getChains: () => state.chains,
+    refreshChain: (chain) => refreshProviderSnapshot(chain),
+    intervalMs: CAPACITY_WATCHER_INTERVAL_MS,
+    onUpdate: (snapshot) => log('capacity_watcher_worker_heartbeat', snapshot),
+  });
+  void capacityWatcher.start();
+  log('capacity_watcher_worker_started', {
+    workerId: 'capacity-watcher-1',
+    role: 'FLASH_LOAN_LIQUIDITY_REFRESH',
+    chains: state.chains.length,
+    intervalMs: CAPACITY_WATCHER_INTERVAL_MS,
+    cacheTtlMs: CAPACITY_REFRESH_MS,
+  });
+
   const taskCount = tasks.length;
   const chainCounts = new Map();
   for (const task of tasks) chainCounts.set(task.chain, (chainCounts.get(task.chain) || 0) + 1);
@@ -466,6 +484,21 @@ function publicScanWorkerStats() {
   };
 }
 
+function publicCapacityWatcherStats() {
+  return capacityWatcher?.getStats() || {
+    workerId: 'capacity-watcher-1',
+    role: 'FLASH_LOAN_LIQUIDITY_REFRESH',
+    running: false,
+    intervalMs: CAPACITY_WATCHER_INTERVAL_MS,
+    cycles: 0,
+    failures: 0,
+    lastChain: null,
+    lastStartedAt: null,
+    lastCompletedAt: null,
+    lastError: null,
+  };
+}
+
 function safeStatus() {
   return {
     ...state,
@@ -477,6 +510,7 @@ function safeStatus() {
     liveExecutionEnabled: false,
     executionStatus: 'BLOCKED: no independently verified deployed Executor and no approved remote signer',
     scanIntervalMs: SCAN_INTERVAL_MS,
+    capacityWatcher: publicCapacityWatcherStats(),
     scanWorkers: scanWorkerPool?.getStats() || {
       configuredWorkers: 0,
       activeWorkerLimit: 0,
@@ -552,7 +586,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
-      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, scanWorkers: publicScanWorkerStats(), totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, configuredEngineCount: tradingEngineConfigStatus(process.env).filter((row) => row.configured).length, engineCount: tradingEngineConfigStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
+      sendJson(res, 200, { ok: true, mode: state.mode, status: state.status, scanReady: tasks.length > 0 && state.chains.length > 0, chainCount: state.chains.length, scanTaskCount: tasks.length, scanWorkers: publicScanWorkerStats(), capacityWatcher: publicCapacityWatcherStats(), totalScans: state.totalScans, providerCatalogCount: flashloanProviderStatus().length, agentCount: bullxAgentTeamStatus(process.env).length, configuredEngineCount: tradingEngineConfigStatus(process.env).filter((row) => row.configured).length, engineCount: tradingEngineConfigStatus(process.env).length, agentRuns: state.totalAgentRuns, agentRejected: state.totalAgentRejected, liveExecutionEnabled: false, integrations: ['nadir-flash-loan-arbitrage', 'manuel-flash-arb-arbitrum', 'multi-provider-flashloan-catalog'] });
       return;
     }
     if (req.method === 'GET' && (url.pathname === '/status' || url.pathname === '/analytics')) {
@@ -702,8 +736,14 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => log('http_server_started', { port: PORT, mode: state.mode }));
-process.on('SIGTERM', () => { state.status = 'stopping'; server.close(() => process.exit(0)); });
-process.on('SIGINT', () => { state.status = 'stopping'; server.close(() => process.exit(0)); });
+function shutdown() {
+  state.status = 'stopping';
+  capacityWatcher?.stop();
+  scanWorkerPool?.stop();
+  server.close(() => process.exit(0));
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 state.paused = !BOT_ENABLED;
 runLoop().catch((error) => {
