@@ -239,7 +239,24 @@ async function handleScanResult(task, result) {
     if (!capacityCheck.available) continue;
     confirmed += 1;
     state.totalCapacityConfirmed += 1;
-    const intelligence = scoreOpportunityIntelligence({ opportunity, strategyDecision, capacityCheck, strategy });
+    const opportunityForReporting = capacityCheck.adjustedNetProfitUsd === undefined
+      ? opportunity
+      : {
+        ...opportunity,
+        netProfitUsd: String(capacityCheck.adjustedNetProfitUsd),
+        netProfitPercent: String(capacityCheck.adjustedNetProfitPercent),
+        flashLoanFeeUsd: String(capacityCheck.providerFeeUsd ?? opportunity.flashLoanFeeUsd ?? 0),
+        providerFeeModel: capacityCheck.providerFeeModel || null,
+      };
+    const reportedStrategyDecision = {
+      ...strategyDecision,
+      economics: {
+        ...strategyDecision.economics,
+        netUsd: Number(opportunityForReporting.netProfitUsd),
+        netPercent: Number(opportunityForReporting.netProfitPercent),
+      },
+    };
+    const intelligence = scoreOpportunityIntelligence({ opportunity: opportunityForReporting, strategyDecision: reportedStrategyDecision, capacityCheck, strategy });
     state.totalIntelligenceEvaluated += 1;
     const key = makeOpportunityKey(task.chain, opportunity);
     const now = Date.now();
@@ -251,8 +268,10 @@ async function handleScanResult(task, result) {
       strategy,
       inputAmount: opportunity.inputAmount,
       inputToken: opportunity.inputToken,
-      netProfitUsd: opportunity.netProfitUsd,
-      netProfitPercent: opportunity.netProfitPercent,
+      netProfitUsd: opportunityForReporting.netProfitUsd,
+      netProfitPercent: opportunityForReporting.netProfitPercent,
+      providerFeeUsd: capacityCheck.providerFeeUsd ?? null,
+      providerFeeModel: capacityCheck.providerFeeModel || null,
       buy: opportunity.buy,
       sell: opportunity.sell,
       provider: capacityCheck.provider,
@@ -271,7 +290,7 @@ async function handleScanResult(task, result) {
     };
     const agentTeam = await runBullxAgentTeam({
       task,
-      opportunity,
+      opportunity: opportunityForReporting,
       event,
       apiRequest,
       env: process.env,
@@ -310,7 +329,7 @@ async function handleScanResult(task, result) {
     alertCooldowns.set(key, now);
     hourlyAlerts.push(now);
     try {
-      let telegramText = formatOpportunity(task.chain, opportunity, capacityCheck.provider, strategy, intelligence);
+      let telegramText = formatOpportunity(task.chain, opportunityForReporting, capacityCheck.provider, strategy, intelligence);
       if (agentTeam.verdict === 'REJECT') {
         telegramText = telegramText.replace('نامزد آربیتراژ (پایش فقط‌خواندنی)', 'هشدار ریسک؛ نامزد ردشده توسط ایجنت‌ها');
       } else if (agentTeam.verdict === 'REVIEW') {
