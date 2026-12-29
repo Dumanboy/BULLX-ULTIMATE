@@ -25,7 +25,7 @@ test('concurrent journal appends remain complete and ordered through compaction'
   const dir = await mkdtemp(path.join(os.tmpdir(), 'bullx-journal-concurrent-'));
   try {
     const { writeFile } = await import('node:fs/promises');
-    await writeFile(path.join(dir, 'quote-history.jsonl'), 'x'.repeat(8 * 1024 * 1024 + 128), { encoding: 'utf8', mode: 0o600 });
+    await writeFile(path.join(dir, 'quote-history.jsonl'), 'x'.repeat(8 * 1024 * 1024 + 128) + '\n', { encoding: 'utf8', mode: 0o600 });
     await Promise.all(Array.from({ length: 60 }, (_, index) =>
       appendScanSample(dir, { chain: 'base', pair: 'USDC/WETH', taskAmount: String(index),
         opportunities: [{ inputToken: 'USDC', outputToken: 'WETH', inputAmount: String(index + 1) }] })));
