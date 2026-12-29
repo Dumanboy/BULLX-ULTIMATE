@@ -7,7 +7,7 @@ function record(i, profit = 0.2 + i / 10) {
     opportunities: [{ positiveNet: true, profitability: 'ESTIMATED_NET_PROFIT', netProfitUsd: String(profit), netProfitPercent: '0.5' }] };
 }
 test('quote replay is explicitly not realized P/L', () => {
-  const result = summarizeQuoteHistory([record(1, 2), record(2, 1)], 0.5, 0.1);
+  const result = summarizeQuoteHistory([record(1, 6), record(2, 5.5)], 0.5, 0.1);
   assert.equal(result.mode, 'HISTORICAL_QUOTE_REPLAY_ONLY');
   assert.equal(result.realizedPnlUsd, null);
   assert.equal(result.candidatesAboveConfiguredThreshold, 2);
