@@ -55,7 +55,7 @@
 
 ## شکاف‌های فنی که هنوز باید بسته شوند
 
-- کاتالوگ Flash Loan شامل Aave V3، Morpho Blue، DODO V2، Spark, Balancer V2، Curve crvUSD، Aave GHO FlashMinter، Uniswap V3 pool flash، Uniswap V2 flash swap و ERC-3156 است؛ اما در دروازهٔ ظرفیت فعلی مانیتور، تأیید قابل‌قبول فقط برای Aave V3 و Morpho Blue پیاده‌سازی شده است. سایر نام‌ها در کاتالوگ، به معنی ظرفیت قابل‌استفاده یا تأیید وام نیستند.
+- کاتالوگ شامل Aave V3، Morpho Blue، DODO V2، SparkLend، Balancer V2، Curve crvUSD، Aave GHO FlashMinter، Uniswap V3 pool flash، Uniswap V2 flash swap و ERC-3156 است. در دروازهٔ ظرفیت، مسیرهای دارای شواهد کافی برای Aave V3، Morpho Blue، SparkLend، Curve crvUSD، GHO FlashMinter و Uniswap V3 با تطبیق دقیق آدرس توکن و timestamp تازه قابل ارزیابی‌اند. DODO V2 تا دریافت fee preview همان استخر و Balancer تا اثبات ظرفیت قابل‌اجرا از تصمیم سودآوری کنار گذاشته می‌شوند.
 - برای هر provider جدید باید منبع ظرفیت دقیق، token decimals، fee واقعی، callback، chain ID، آدرس و bytecode، fork test و allowlist مستقل وجود داشته باشد. موجودی Vault یا pool به‌تنهایی تضمین ظرفیت قابل‌وام نیست.
 - Hummingbot API/Condor/Gateway هنوز روی Railway این پروژه مستقر نیستند؛ Hummingbot Scout با credentialهای API فقط read-only کار می‌کند. برای Gateway، معماری رسمی جدید مسیر را از Hummingbot API عبور می‌دهد؛ Condor مستقیماً Gateway را کنترل نمی‌کند.
 - شاخهٔ حاضر با هفت ایجنت مستقرشده در Railway یکسان نیست تا وقتی PR ادغام و deployment موفق تأیید شود.
@@ -80,7 +80,17 @@ Workflow مربوط به `bot/**` روی push و pull request اجرا می‌ش
 ## Workerهای اضافه‌شده در به‌روزرسانی جدید
 
 - یک اسلات اضافهٔ اسکن موازی به مقدار پیش‌فرض استخر افزوده شد (BOT_SCAN_WORKER_BONUS=1). تعداد Workerهای اسکن همچنان به تعداد وظایف واقعی محدود است و با پاسخ‌های 429/503 به‌صورت تطبیقی کاهش می‌یابد.
-- یک Worker مستقل با شناسهٔ capacity-watcher-1 برای تازه‌سازی دوره‌ای ظرفیت Flash Loan در شبکه‌های پیکربندی‌شده اضافه شد. فاصلهٔ پیش‌فرض چرخه ۱۵ ثانیه و TTL پیش‌فرض snapshot برابر ۱۲۰ ثانیه است.
+- یک Worker مستقل با شناسهٔ capacity-watcher-1 برای تازه‌سازی دوره‌ای ظرفیت Flash Loan در شبکه‌های پیکربندی‌شده اضافه شد. فاصلهٔ پیش‌فرض چرخه ۱۵ ثانیه و TTL پیش‌فرض snapshot برابر ۹۰ ثانیه و حداکثر سن مجاز داده در دروازهٔ ریسک ۱۸۰ ثانیه است.
 - درخواست‌های Aave و snapshot ارائه‌دهندگان در صف‌های جداگانه با فاصلهٔ حداقل ۱۰٫۵ و ۱۲٫۵ ثانیه قرار می‌گیرند تا درخواست موازی باعث rate-limit سراسری API نشود.
 - وضعیت Worker نقدینگی در endpointهای /health و /status شامل شمار چرخه‌ها، خطاها، آخرین شبکه و زمان آخرین به‌روزرسانی نمایش داده می‌شود.
 - Worker جدید صرفاً پایش/خواندن داده و اسکن Quote انجام می‌دهد؛ هیچ امضای تراکنش یا ارسال معامله‌ای فعال نمی‌کند.
+
+## سخت‌سازی جدید پس از ممیزی ۲۹ دسامبر
+
+- taskهای اسکن اکنون آدرس واقعی قرارداد input/output را از scan-options دریافت می‌کنند و به connector می‌فرستند؛ نتیجهٔ scan با آدرس ورودی task غنی می‌شود تا تصمیم ظرفیت بر پایهٔ نماد تنها نباشد.
+- تطبیق ظرفیت برای Aave و سایر providerها به آدرس ۲۰ بایتی توکن و نماد نیاز دارد. نبود آدرس یا اختلاف قرارداد موجب رد ظرفیت می‌شود.
+- Aave از فیلد observedAt و کاتالوگ providerها از checkedAt ارزیابی می‌شوند. snapshot بدون timestamp، بیش‌ازحد قدیمی یا با timestamp آینده رد می‌شود. آستانهٔ پیش‌فرض تازگی ۱۸۰ ثانیه است.
+- وضعیت /status جزئیات تازگی هر منبع به تفکیک شبکه را نشان می‌دهد؛ /health فقط شمار fresh/stale/error/missing را افشا می‌کند.
+- ثبت quote-history در یک صف تک‌پردازه سری شده و فشرده‌سازی با فایل موقت و rename اتمیک انجام می‌شود تا appendهای هم‌زمان هنگام compact از بین نروند.
+- Cloudflare Worker نسخهٔ ۸۰ منتشر شده است؛ endpoint scan-options آدرس قراردادهای عمومی پیکربندی‌شده را نیز برمی‌گرداند. Bindingهای قبلی AI، D1 و secret_text در نسخهٔ جدید حفظ شده‌اند.
+- Commit کد: a783d9cf371b535df7e4c0ef2930e0df1b1bbde0. تست Cloud Monitor: ۱۰۰ از ۱۰۰ موفق. ساخت APK در زمان این گزارش هنوز در حال اجرا بود.
