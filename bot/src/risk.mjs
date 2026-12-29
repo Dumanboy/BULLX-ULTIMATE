@@ -7,12 +7,13 @@ export function parseUnits(value, decimals) {
   return BigInt(whole) * (10n ** BigInt(decimals)) + BigInt((fraction + '0'.repeat(decimals)).slice(0, decimals) || '0');
 }
 
-export function evaluateNetOpportunity(opportunity, minNetProfitUsd = 0.5, minNetProfitPercent = 0.1) {
+export function evaluateNetOpportunity(opportunity, minNetProfitUsd = 0, minNetProfitPercent = 0) {
   if (!opportunity || opportunity.positiveNet !== true) return { eligible: false, reason: 'NET_NOT_POSITIVE' };
   if (opportunity.profitability !== 'ESTIMATED_NET_PROFIT') return { eligible: false, reason: 'NET_NOT_EVALUABLE' };
   const netUsd = Number(opportunity.netProfitUsd);
   const netPercent = Number(opportunity.netProfitPercent);
   if (!Number.isFinite(netUsd) || !Number.isFinite(netPercent)) return { eligible: false, reason: 'NET_FIELDS_MISSING' };
+  if (netUsd <= 0 || netPercent < 0) return { eligible: false, reason: 'NET_NOT_POSITIVE', netUsd, netPercent };
   if (netUsd < minNetProfitUsd) return { eligible: false, reason: 'BELOW_MIN_NET_USD', netUsd, netPercent };
   if (netPercent < minNetProfitPercent) return { eligible: false, reason: 'BELOW_MIN_NET_PERCENT', netUsd, netPercent };
   if (opportunity.notEvaluableReason) return { eligible: false, reason: 'COST_MODEL_INCOMPLETE' };
