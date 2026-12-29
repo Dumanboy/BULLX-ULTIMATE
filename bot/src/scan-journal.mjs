@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, appendFile, stat, chmod } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, appendFile, stat, chmod, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
 const MAX_SAMPLES = 5000;
@@ -29,7 +29,9 @@ function safeOpportunity(opportunity) {
   };
 }
 
-export async function appendScanSample(directory, record) {
+let appendQueue = Promise.resolve();
+
+async function appendAndCompact(directory, record) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const safe = {
     capturedAt: new Date().toISOString(),
@@ -44,10 +46,23 @@ export async function appendScanSample(directory, record) {
   const info = await stat(file);
   if (info.size > MAX_FILE_BYTES) {
     const records = await readScanSamples(directory, MAX_SAMPLES);
-    await writeFile(file, records.map((entry) => JSON.stringify(entry)).join('\n') + '\n', { encoding: 'utf8', mode: 0o600 });
-    await chmod(file, 0o600);
+    const temporaryFile = file + '.' + process.pid + '.tmp';
+    try {
+      await writeFile(temporaryFile, records.map((entry) => JSON.stringify(entry)).join('\n') + (records.length ? '\n' : ''), { encoding: 'utf8', mode: 0o600 });
+      await chmod(temporaryFile, 0o600);
+      await rename(temporaryFile, file);
+    } catch (error) {
+      await unlink(temporaryFile).catch(() => undefined);
+      throw error;
+    }
   }
   return safe;
+}
+
+export function appendScanSample(directory, record) {
+  const operation = appendQueue.catch(() => undefined).then(() => appendAndCompact(directory, record));
+  appendQueue = operation.catch(() => undefined);
+  return operation;
 }
 
 export async function readScanSamples(directory, limit = MAX_SAMPLES) {

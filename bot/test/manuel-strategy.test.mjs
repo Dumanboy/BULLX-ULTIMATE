@@ -5,7 +5,7 @@ const uniPool='0x1111111111111111111111111111111111111111';
 const sushiPool='0x2222222222222222222222222222222222222222';
 const profitable = {
   pair:'WETH/USDC', inputToken:'USDC', outputToken:'WETH', inputAmount:'1000',
-  positiveNet:true, profitability:'ESTIMATED_NET_PROFIT', netProfitUsd:'3.25', netProfitPercent:'0.24',
+  positiveNet:true, profitability:'ESTIMATED_NET_PROFIT', netProfitUsd:'6.25', netProfitPercent:'0.24',
   buy:{dex:'Uniswap V3',pool:uniPool,feeTier:500,tokenIn:'USDC',tokenOut:'WETH',chainId:42161},
   sell:{dex:'SushiSwap V2',pool:sushiPool,version:'v2',tokenIn:'WETH',tokenOut:'USDC',chainId:42161}
 };

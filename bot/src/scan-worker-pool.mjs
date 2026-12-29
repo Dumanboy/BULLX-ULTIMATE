@@ -10,12 +10,13 @@ function positiveInteger(value, fallback) {
  * the natural maximum. Operators can request a target, and the pool may grow
  * toward every queued task while provider backpressure remains healthy.
  */
-export function resolveScanConcurrency({ requested, taskCount, cpuCount = 2, defaultPerCpu = 12 } = {}) {
+export function resolveScanConcurrency({ requested, taskCount, cpuCount = 2, defaultPerCpu = 12, bonusWorkers = 1 } = {}) {
   const availableTasks = positiveInteger(taskCount, 0);
   if (!availableTasks) return 0;
   const cpu = positiveInteger(cpuCount, 2);
   const perCpu = positiveInteger(defaultPerCpu, 12);
-  const defaultWorkers = Math.max(24, cpu * perCpu);
+  const bonus = Number.isFinite(Number(bonusWorkers)) ? Math.max(0, Math.trunc(Number(bonusWorkers))) : 1;
+  const defaultWorkers = Math.max(24, cpu * perCpu) + bonus;
   const target = positiveInteger(requested, defaultWorkers);
   return Math.min(availableTasks, target);
 }
