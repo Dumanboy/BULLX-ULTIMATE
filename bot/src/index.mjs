@@ -28,8 +28,10 @@ const PORT = Number(process.env.PORT || 8080);
 const SCAN_INTERVAL_MS = Math.max(250, Number(process.env.BOT_SCAN_INTERVAL_MS || 750));
 const SCAN_WORKERS_PER_CPU = Math.max(1, Number(process.env.BOT_SCAN_WORKERS_PER_CPU || 12));
 const SCAN_WORKER_BONUS = Math.max(0, Math.trunc(Number(process.env.BOT_SCAN_WORKER_BONUS ?? 1)));
-const CAPACITY_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_CAPACITY_REFRESH_MS || 90_000));
-const CAPACITY_MAX_AGE_MS = Math.max(30_000, Number(process.env.BOT_CAPACITY_MAX_AGE_MS || 180_000));
+const configuredCapacityRefreshMs = Number(process.env.BOT_CAPACITY_REFRESH_MS ?? 90_000);
+const configuredCapacityMaxAgeMs = Number(process.env.BOT_CAPACITY_MAX_AGE_MS ?? 180_000);
+const CAPACITY_REFRESH_MS = Math.min(90_000, Math.max(60_000, Number.isFinite(configuredCapacityRefreshMs) ? configuredCapacityRefreshMs : 90_000));
+const CAPACITY_MAX_AGE_MS = Math.min(180_000, Math.max(30_000, Number.isFinite(configuredCapacityMaxAgeMs) ? configuredCapacityMaxAgeMs : 180_000));
 const CAPACITY_WATCHER_INTERVAL_MS = Math.max(12_500, Number(process.env.BOT_CAPACITY_WATCHER_INTERVAL_MS || 15_000));
 // Hard USD 5 net-profit floor; environment values may raise but never lower it.
 const MIN_NET_USD = Math.max(5, Number(process.env.BOT_MIN_NET_PROFIT_USD ?? 5));
