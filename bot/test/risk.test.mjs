@@ -33,6 +33,26 @@ test('Aave capacity requires a fresh snapshot and an exact token contract addres
   assert.equal(hasAaveFlashCapacity(opportunity, { ...liquidity, observedAt: '2020-01-01T00:00:00Z' }).reason, 'AAVE_CAPACITY_SNAPSHOT_STALE');
   assert.equal(hasAaveFlashCapacity(opportunity, { assets: liquidity.assets }).reason, 'AAVE_CAPACITY_TIMESTAMP_MISSING');
 });
+test('Aave capacity accepts positive sub-cent net profit without a dollar floor', () => {
+  const address = '0x' + '55'.repeat(20);
+  const observedAt = new Date().toISOString();
+  const opportunity = {
+    inputToken: 'USDC', inputTokenAddress: address, inputAmount: '1.00',
+    positiveNet: true, profitability: 'ESTIMATED_NET_PROFIT',
+    netProfitUsd: '0.000001', netProfitPercent: '0',
+  };
+  const snapshot = {
+    aave: { observedAt, assets: [{
+      symbol: 'USDC', asset: address, decimals: 6,
+      flashLoanEnabled: true, eligible: true, meetsApplicationMinimum: true,
+      availableLiquidity: '1000.0',
+    }] },
+    providers: { checkedAt: observedAt, providers: [] },
+  };
+  const result = hasSupportedFlashCapacity(opportunity, snapshot);
+  assert.equal(result.available, true);
+  assert.equal(result.provider, 'Aave V3');
+});
 test('opportunity key is stable and chain-scoped', () => {
   const op = { inputToken: 'USDC', outputToken: 'WETH', inputAmount: '100', buy: { pool: '0xABC' }, sell: { pool: '0xDEF' } };
   assert.equal(makeOpportunityKey('base', op), 'base|USDC|WETH|100|0xabc|0xdef');
