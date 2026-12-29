@@ -26,8 +26,9 @@ const PORT = Number(process.env.PORT || 8080);
 const SCAN_INTERVAL_MS = Math.max(250, Number(process.env.BOT_SCAN_INTERVAL_MS || 750));
 const SCAN_WORKERS_PER_CPU = Math.max(1, Number(process.env.BOT_SCAN_WORKERS_PER_CPU || 12));
 const CAPACITY_REFRESH_MS = Math.max(60_000, Number(process.env.BOT_CAPACITY_REFRESH_MS || 600_000));
-const MIN_NET_USD = Math.max(0, Number(process.env.BOT_MIN_NET_PROFIT_USD || 0.5));
-const MIN_NET_PERCENT = Math.max(0, Number(process.env.BOT_MIN_NET_PROFIT_PERCENT || 0.1));
+// No arbitrary USD or percentage floor: accept every strictly positive, fully costed net quote.
+const MIN_NET_USD = Math.max(0, Number(process.env.BOT_MIN_NET_PROFIT_USD ?? 0));
+const MIN_NET_PERCENT = Math.max(0, Number(process.env.BOT_MIN_NET_PROFIT_PERCENT ?? 0));
 const ALERT_COOLDOWN_MS = Math.max(30_000, Number(process.env.BOT_ALERT_COOLDOWN_MS || 180_000));
 const MAX_ALERTS_PER_HOUR = Math.max(1, Number(process.env.BOT_MAX_ALERTS_PER_HOUR || 12));
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
