@@ -9,7 +9,7 @@ import { appendScanSample, readScanSamples } from './scan-journal.mjs';
 import { classifyOpportunity, evaluateStrategyOpportunity, strategyRegistry } from './strategy-engine.mjs';
 import { inspectNadirOpportunity, nadirIntegrationStatus } from './nadir-arbitrage-adapter.mjs';
 import { classifyManuelFlashArb, manuelFlashArbStatus } from './manuel-flash-arb.mjs';
-import { calibrateThresholds, summarizeQuoteHistory } from './backtest.mjs';
+import { summarizeQuoteHistory } from './backtest.mjs';
 import { bullxAgentTeamStatus, runBullxAgentTeam } from './agents/agent-team.mjs';
 import { scoreOpportunityIntelligence } from './opportunity-intelligence.mjs';
 import { buildWorkerApiHeaders } from './worker-auth.mjs';
@@ -33,9 +33,6 @@ const configuredCapacityMaxAgeMs = Number(process.env.BOT_CAPACITY_MAX_AGE_MS ??
 const CAPACITY_REFRESH_MS = Math.min(90_000, Math.max(60_000, Number.isFinite(configuredCapacityRefreshMs) ? configuredCapacityRefreshMs : 90_000));
 const CAPACITY_MAX_AGE_MS = Math.min(180_000, Math.max(30_000, Number.isFinite(configuredCapacityMaxAgeMs) ? configuredCapacityMaxAgeMs : 180_000));
 const CAPACITY_WATCHER_INTERVAL_MS = Math.max(12_500, Number(process.env.BOT_CAPACITY_WATCHER_INTERVAL_MS || 15_000));
-// Hard USD 5 net-profit floor; environment values may raise but never lower it.
-const MIN_NET_USD = Math.max(5, Number(process.env.BOT_MIN_NET_PROFIT_USD ?? 5));
-const MIN_NET_PERCENT = Math.max(0, Number(process.env.BOT_MIN_NET_PROFIT_PERCENT ?? 0));
 const ALERT_COOLDOWN_MS = Math.max(30_000, Number(process.env.BOT_ALERT_COOLDOWN_MS || 180_000));
 const MAX_ALERTS_PER_HOUR = Math.max(1, Number(process.env.BOT_MAX_ALERTS_PER_HOUR || 12));
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -240,11 +237,7 @@ async function handleScanResult(task, result) {
       ? manuelRoute.strategy
       : classifyOpportunity(opportunity, { chain: task.chain });
     state.strategyCounts[strategy] = (state.strategyCounts[strategy] || 0) + 1;
-    const strategyDecision = evaluateStrategyOpportunity(opportunity, {
-      chain: task.chain,
-      minNetProfitUsd: MIN_NET_USD,
-      minNetProfitPercent: MIN_NET_PERCENT,
-    });
+    const strategyDecision = evaluateStrategyOpportunity(opportunity, { chain: task.chain });
     if (!strategyDecision.eligible) continue;
     state.totalPositiveCandidates += 1;
     const aaveCapacity = manuelRoute ? hasAaveFlashCapacity(opportunity, capacity?.aave) : null;
@@ -572,8 +565,7 @@ function safeStatus() {
     capacityRefreshMs: CAPACITY_REFRESH_MS,
     capacityMaxAgeMs: CAPACITY_MAX_AGE_MS,
     capacityDiagnostics: publicCapacityDiagnostics(),
-    minimumNetProfitUsd: MIN_NET_USD,
-    minimumNetProfitPercent: MIN_NET_PERCENT,
+    profitEligibilityMode: 'POSITIVE_NET_ONLY',
     pairWhitelistCount: PAIR_WHITELIST.size,
     pairBlacklistCount: PAIR_BLACKLIST.size,
     aiProviders: {
@@ -653,8 +645,7 @@ const server = http.createServer(async (req, res) => {
       const records = await readScanSamples(DATA_DIR, limit);
       sendJson(res, 200, {
         source: 'BULLX_WORKER_QUOTE_HISTORY',
-        summary: summarizeQuoteHistory(records, MIN_NET_USD, MIN_NET_PERCENT),
-        calibration: calibrateThresholds(records),
+        summary: summarizeQuoteHistory(records),
       });
       return;
     }

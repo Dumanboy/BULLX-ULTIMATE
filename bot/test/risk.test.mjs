@@ -10,16 +10,16 @@ test('parseUnits rejects excessive decimals and non-numeric inputs', () => {
   assert.throws(() => parseUnits('1.0001', 3), /too many/);
   assert.throws(() => parseUnits('1e6', 18), /decimal string/);
 });
-test('net opportunity requires strictly positive, evaluable net profit', () => {
-  const base = { positiveNet: true, profitability: 'ESTIMATED_NET_PROFIT', netProfitUsd: '6.50', netProfitPercent: '0.50' };
-  assert.equal(evaluateNetOpportunity(base, 0.5, 0.1).eligible, true);
+test('any strictly positive net profit is eligible without a USD or percentage floor', () => {
+  const base = { positiveNet: true, profitability: 'ESTIMATED_NET_PROFIT', netProfitUsd: '0.01', netProfitPercent: '0' };
+  assert.equal(evaluateNetOpportunity(base).eligible, true);
+  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '0.000001', netProfitPercent: '0.000001' }).eligible, true);
   assert.equal(evaluateNetOpportunity({ ...base, positiveNet: false }).eligible, false);
   assert.equal(evaluateNetOpportunity({ ...base, profitability: 'PARTIAL_ESTIMATE_L1_FEE_MISSING' }).eligible, false);
-  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '4.99', netProfitPercent: '0.001' }).reason, 'BELOW_MIN_NET_USD');
-  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '5.00', netProfitPercent: '0.001' }).eligible, true);
-  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '2.50' }, 0).reason, 'BELOW_MIN_NET_USD');
   assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '0' }).reason, 'NET_NOT_POSITIVE');
-  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '4.99' }, 0.5).eligible, false);
+  assert.equal(evaluateNetOpportunity({ ...base, netProfitUsd: '-0.01' }).reason, 'NET_NOT_POSITIVE');
+  assert.equal(evaluateNetOpportunity({ ...base, netProfitPercent: '-0.01' }).reason, 'NET_FIELDS_INCONSISTENT');
+  assert.equal(evaluateNetOpportunity({ ...base, notEvaluableReason: 'GAS_MISSING' }).reason, 'COST_MODEL_INCOMPLETE');
 });
 test('Aave capacity requires a fresh snapshot and an exact token contract address', () => {
   const address = '0x' + '11'.repeat(20);
@@ -43,7 +43,7 @@ test('live execution is hard-disabled until a verified executor and signer exist
 });
 test('Morpho Blue zero-fee flash liquidity validates only with explicit flash-loan evidence', () => {
   const address = '0x' + '33'.repeat(20);
-  const opportunity = { inputToken: 'WETH', inputTokenAddress: address, inputAmount: '0.5', netProfitUsd: '6.00', netProfitPercent: '0.50' };
+  const opportunity = { inputToken: 'WETH', inputTokenAddress: address, inputAmount: '0.5', netProfitUsd: '0.01', netProfitPercent: '0.0001' };
   const snapshot = { aave: { observedAt: new Date().toISOString(), assets: [] }, providers: { checkedAt: new Date().toISOString(), providers: [{ protocol: 'Morpho Blue', assets: [
     { symbol: 'WETH', address, decimals: 18, availableLiquidity: '2.0', source: 'MORPHO_BLUE', borrowType: 'FLASH_LOAN', feeModel: 'ZERO_FEE' }
   ] }] } };
@@ -62,7 +62,7 @@ test('Morpho ordinary balances are not flash-loan capacity', () => {
 
 test('provider capacity is rejected when its timestamp is missing or stale', () => {
   const address = '0x' + '44'.repeat(20);
-  const opportunity = { inputToken: 'WETH', inputTokenAddress: address, inputAmount: '0.5', netProfitUsd: '6', netProfitPercent: '0.5' };
+  const opportunity = { inputToken: 'WETH', inputTokenAddress: address, inputAmount: '0.5', netProfitUsd: '0.01', netProfitPercent: '0.0001' };
   const provider = { protocol: 'Morpho Blue', assets: [{ symbol: 'WETH', address, decimals: 18, availableLiquidity: '2', source: 'MORPHO_BLUE', borrowType: 'FLASH_LOAN', feeModel: 'ZERO_FEE' }] };
   const stale = hasSupportedFlashCapacity(opportunity, { aave: { observedAt: new Date().toISOString(), assets: [] }, providers: { checkedAt: '2020-01-01T00:00:00Z', providers: [provider] } });
   assert.equal(stale.available, false);

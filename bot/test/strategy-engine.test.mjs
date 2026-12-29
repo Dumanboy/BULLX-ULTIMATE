@@ -13,15 +13,14 @@ test('classifies fee-tier only when same DEX has different explicit tiers', () =
   assert.equal(classifyOpportunity({ ...profitable, buy: { dex: 'Uni', feeTier: 500 }, sell: { dex: 'uni', feeTier: 3000 } }), 'FEE_TIER');
   assert.equal(classifyOpportunity({ ...profitable, buy: { dex: 'Uni', feeTier: 500 }, sell: { dex: 'uni', feeTier: 500 } }), 'UNCLASSIFIED');
 });
-test('decision requires metadata and positive net thresholds', () => {
+test('strategy accepts every positive net quote and rejects zero/negative net', () => {
   const op = { ...profitable, buy: { dex: 'Uniswap', pool: '0x1' }, sell: { dex: 'Sushi', pool: '0x2' } };
   assert.equal(evaluateStrategyOpportunity(op).eligible, true);
   assert.equal(evaluateStrategyOpportunity({ ...op, positiveNet: false }).eligible, false);
-  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '4.99', netProfitPercent: '0.001' }).reason, 'BELOW_MIN_NET_USD');
-  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '5.00', netProfitPercent: '0.001' }).eligible, true);
-  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '4.99' }, { minNetProfitUsd: 0 }).reason, 'BELOW_MIN_NET_USD');
+  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '0.01', netProfitPercent: '0' }).eligible, true);
+  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '0.000001', netProfitPercent: '0.000001' }, { minNetProfitUsd: 500 }).eligible, true);
   assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '0' }).reason, 'NET_NOT_POSITIVE');
-  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '4.99' }, { minNetProfitUsd: 5.5 }).reason, 'BELOW_MIN_NET_USD');
+  assert.equal(evaluateStrategyOpportunity({ ...op, netProfitUsd: '-0.01' }).reason, 'NET_NOT_POSITIVE');
   assert.equal(evaluateStrategyOpportunity({ ...profitable }).reason, 'STRATEGY_METADATA_INCOMPLETE');
 });
 test('registry labels unsupported strategies as disabled', () => {

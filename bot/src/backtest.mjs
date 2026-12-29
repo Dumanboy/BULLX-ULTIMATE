@@ -18,10 +18,10 @@ function flatten(records) {
   return rows;
 }
 
-export function summarizeQuoteHistory(records, minNetProfitUsd = 0.5, minNetProfitPercent = 0.1) {
+export function summarizeQuoteHistory(records) {
   const rows = flatten(records);
   const evaluated = rows.map((row) => ({ ...row,
-    decision: evaluateNetOpportunity(row.opportunity, minNetProfitUsd, minNetProfitPercent) }));
+    decision: evaluateNetOpportunity(row.opportunity) }));
   const eligible = evaluated.filter((row) => row.decision.eligible);
   const values = eligible.map((row) => row.decision.netUsd).filter(Number.isFinite);
   const negatives = evaluated.map((row) => Number(row.opportunity?.netProfitUsd)).filter((value) => Number.isFinite(value) && value < 0);
@@ -30,7 +30,7 @@ export function summarizeQuoteHistory(records, minNetProfitUsd = 0.5, minNetProf
     disclaimer: 'این آمار بازپخش Quoteهای ذخیره‌شده است؛ هیچ Fill یا P/L تحقق‌یافته‌ای ثبت نشده است.',
     scanSamples: records.length,
     quoteObservations: rows.length,
-    candidatesAboveConfiguredThreshold: eligible.length,
+    positiveNetCandidates: eligible.length,
     observedQuotePassRatePercent: rows.length ? Number((eligible.length / rows.length * 100).toFixed(3)) : null,
     meanQualifiedNetQuoteUsd: values.length ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(6)) : null,
     medianQualifiedNetQuoteUsd: percentile(values, 0.5),
@@ -38,8 +38,6 @@ export function summarizeQuoteHistory(records, minNetProfitUsd = 0.5, minNetProf
     bestQualifiedNetQuoteUsd: values.length ? Number(Math.max(...values).toFixed(6)) : null,
     worstObservedNegativeNetQuoteUsd: negatives.length ? Number(Math.min(...negatives).toFixed(6)) : null,
     realizedPnlUsd: null,
-    minNetProfitUsd,
-    minNetProfitPercent,
   };
 }
 
