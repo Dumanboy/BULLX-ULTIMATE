@@ -18,6 +18,7 @@ import { probeTradingEngineIntegrations, tradingEngineConfigStatus, tradingEngin
 import { authorizeAndParseAgentAnalysis } from './agent-analysis-request.mjs';
 import { createChainAwareTaskPicker, createScanWorkerPool, resolveScanConcurrency } from './scan-worker-pool.mjs';
 import { createCapacityWatcher } from './capacity-watcher.mjs';
+import { createRateLimitedQueue } from './rate-limited-queue.mjs';
 
 const API_BASE = String(process.env.BULLX_API_BASE_URL || 'https://bullx-ai-console.bullx-console.workers.dev').replace(/\/+$/, '');
 const ACCESS_CODE = process.env.BULLX_ACCESS_CODE || '';
@@ -103,6 +104,9 @@ const state = {
 };
 const capacityRefreshAt = new Map();
 const capacityRefreshInFlight = new Map();
+// Per-endpoint request queues protect global Worker API windows across all chains.
+const aaveCapacityQueue = createRateLimitedQueue({ intervalMs: 10_500 });
+const providerCapacityQueue = createRateLimitedQueue({ intervalMs: 12_500 });
 const alertCooldowns = new Map();
 let hourlyAlerts = [];
 let tasks = [];
@@ -161,8 +165,8 @@ async function refreshProviderSnapshot(chain) {
   if (inFlight) return inFlight;
   const pending = (async () => {
     const results = await Promise.allSettled([
-      connector.getFlashLiquidity(chain),
-      connector.getProviderSnapshot(chain),
+      aaveCapacityQueue(() => connector.getFlashLiquidity(chain)),
+      providerCapacityQueue(() => connector.getProviderSnapshot(chain)),
     ]);
     const snapshot = {
       checkedAt: new Date().toISOString(),
