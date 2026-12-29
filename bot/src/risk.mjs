@@ -37,28 +37,168 @@ export function hasAaveFlashCapacity(opportunity, liquiditySnapshot) {
   }
 }
 
-export function hasSupportedFlashCapacity(opportunity, snapshot) {
-  const aave = hasAaveFlashCapacity(opportunity, snapshot?.aave);
-  if (aave.available) return { ...aave, provider: 'Aave V3' };
-  const providers = Array.isArray(snapshot?.providers?.providers) ? snapshot.providers.providers : [];
-  const symbol = String(opportunity?.inputToken || '').toUpperCase();
-  for (const provider of providers) {
-    const protocol = String(provider.protocol || provider.name || '');
-    if (!protocol.toLowerCase().includes('morpho')) continue;
-    for (const asset of Array.isArray(provider.assets) ? provider.assets : []) {
-      if (String(asset.symbol || '').toUpperCase() !== symbol) continue;
-      if (asset.source !== 'MORPHO_BLUE' || asset.borrowType !== 'FLASH_LOAN' || asset.feeModel !== 'ZERO_FEE') continue;
-      try {
-        const decimals = Number(asset.decimals);
-        const amount = parseUnits(opportunity.inputAmount, decimals);
-        const available = parseUnits(asset.availableLiquidity, decimals);
-        if (amount > 0n && amount <= available) return { available: true, reason: 'MORPHO_BLUE_FLASH_LIQUIDITY_CONFIRMED', provider: 'Morpho Blue', asset };
-      } catch {
-        // Malformed provider rows cannot authorize a capacity alert.
-      }
+function finiteNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function assetMatchesOpportunity(asset, opportunity) {
+  if (String(asset?.symbol || '').toUpperCase() !== String(opportunity?.inputToken || '').toUpperCase()) return false;
+  const requestedAddress = String(opportunity?.inputTokenAddress || '').toLowerCase();
+  const providerAddress = String(asset?.address || '').toLowerCase();
+  return !requestedAddress || !providerAddress || requestedAddress === providerAddress;
+}
+
+function verifiedProviderFeeRate(asset) {
+  const source = String(asset?.source || '').toUpperCase();
+  const borrowType = String(asset?.borrowType || '').toUpperCase();
+  const feeModel = String(asset?.feeModel || '').toUpperCase();
+
+  if (source === 'MORPHO_BLUE' && borrowType === 'FLASH_LOAN' && feeModel === 'ZERO_FEE') {
+    return { rate: 0, feeModel, source };
+  }
+  if (source === 'SPARK_LEND' && borrowType === 'FLASH_LOAN' &&
+      asset.flashLoanEnabled === true && asset.eligible === true &&
+      asset.meetsApplicationMinimum === true && asset.isActive !== false &&
+      asset.isPaused !== true && asset.isFrozen !== true) {
+    const bps = finiteNumber(asset.feeBps);
+    if (bps !== null && bps >= 0 && bps <= 10_000) return { rate: bps / 10_000, feeModel: 'SPARK_LEND_POOL_PREMIUM', source };
+  }
+  if (source === 'CURVE_CRVUSD_FLASH' && borrowType === 'ERC3156_FLASH_LOAN' && feeModel === 'ERC3156_FEE') {
+    const percent = finiteNumber(asset.feePercent);
+    if (percent !== null && percent >= 0 && percent <= 100) return { rate: percent / 100, feeModel, source };
+  }
+  if (source === 'AAVE_GHO_FLASHMINTER' && borrowType === 'ERC3156_FLASH_MINT' && feeModel === 'GHO_FLASHMINT_FEE') {
+    const percent = finiteNumber(asset.feePercent);
+    if (percent !== null && percent >= 0 && percent <= 100) return { rate: percent / 100, feeModel, source };
+  }
+  if (source === 'UNISWAP_V3_FLASH' && borrowType === 'AMM_FLASH_SWAP' && feeModel === 'POOL_FLASH_FEE') {
+    const poolFee = finiteNumber(asset.poolFee);
+    let activeLiquidity = 0n;
+    try { activeLiquidity = BigInt(asset.activeLiquidity ?? 0); } catch { return null; }
+    if (poolFee !== null && Number.isInteger(poolFee) && poolFee >= 0 && poolFee <= 1_000_000 && activeLiquidity > 0n) {
+      return { rate: poolFee / 1_000_000, feeModel, source };
     }
   }
-  return { available: false, reason: aave.reason || 'NO_SUPPORTED_FLASH_LIQUIDITY' };
+  // DODO V2 needs a same-pool execution fee preview; Balancer exposes only a vault-balance upper bound.
+  // Neither is promoted to confirmed loan capacity until exact fee/capacity semantics are returned.
+  return null;
+}
+
+function providerEconomics(opportunity, feeRate) {
+  const baseNetUsd = finiteNumber(opportunity?.netProfitUsd);
+  const baseNetPercent = finiteNumber(opportunity?.netProfitPercent);
+  if (baseNetUsd === null || baseNetPercent === null || !Number.isFinite(feeRate) || feeRate < 0) return null;
+
+  const inputAmount = finiteNumber(opportunity?.inputAmount);
+  if (inputAmount === null || inputAmount <= 0) return null;
+
+  const baselineFeeUsdValue = finiteNumber(opportunity?.flashLoanFeeUsd);
+  const baselineFeeUsd = baselineFeeUsdValue ?? 0;
+  const baselineFeeAmount = finiteNumber(opportunity?.flashLoanFee);
+  let tokenPriceUsd = null;
+  if (baselineFeeAmount !== null && baselineFeeAmount > 0 && baselineFeeUsd > 0) {
+    tokenPriceUsd = baselineFeeUsd / baselineFeeAmount;
+  } else {
+    const grossToken = finiteNumber(opportunity?.grossProfit);
+    const grossUsd = finiteNumber(opportunity?.grossProfitUsd);
+    if (grossToken !== null && grossToken > 0 && grossUsd !== null && grossUsd > 0) tokenPriceUsd = grossUsd / grossToken;
+  }
+
+  if (feeRate > 0 && !(tokenPriceUsd > 0 && Number.isFinite(tokenPriceUsd))) return null;
+  const inputNotionalUsd = tokenPriceUsd > 0 ? inputAmount * tokenPriceUsd : null;
+  const providerFeeUsd = inputNotionalUsd === null ? 0 : inputNotionalUsd * feeRate;
+  const adjustedNetUsd = baseNetUsd - (providerFeeUsd - baselineFeeUsd);
+  const adjustedNetPercent = inputNotionalUsd && inputNotionalUsd > 0
+    ? (adjustedNetUsd / inputNotionalUsd) * 100
+    : baseNetPercent;
+
+  if (!Number.isFinite(adjustedNetUsd) || !Number.isFinite(adjustedNetPercent)) return null;
+  return {
+    adjustedNetProfitUsd: adjustedNetUsd,
+    adjustedNetProfitPercent: adjustedNetPercent,
+    providerFeeUsd,
+    providerFeeRate: feeRate,
+    baselineAaveFeeUsd: baselineFeeUsd,
+    providerFeeModel: null,
+  };
+}
+
+function capacityForAsset(opportunity, asset) {
+  if (!assetMatchesOpportunity(asset, opportunity)) return { available: false, reason: 'ASSET_MISMATCH' };
+  try {
+    const decimals = Number(asset.decimals);
+    const amount = parseUnits(opportunity.inputAmount, decimals);
+    const available = parseUnits(asset.availableLiquidity, decimals);
+    if (amount <= 0n || amount > available) return { available: false, reason: 'LIQUIDITY_TOO_LOW', asset };
+    return { available: true, reason: 'PROVIDER_LIQUIDITY_CONFIRMED', asset };
+  } catch {
+    return { available: false, reason: 'PROVIDER_CAPACITY_DATA_INVALID', asset };
+  }
+}
+
+function addProviderCandidate(candidates, opportunity, providerName, asset, feeInfo) {
+  const capacity = capacityForAsset(opportunity, asset);
+  if (!capacity.available) return;
+  const economics = providerEconomics(opportunity, feeInfo.rate);
+  if (!economics || economics.adjustedNetProfitUsd <= 0 || economics.adjustedNetProfitPercent < 0) return;
+  candidates.push({
+    available: true,
+    reason: 'PROVIDER_CAPACITY_AND_FEE_CONFIRMED',
+    provider: providerName,
+    asset,
+    ...economics,
+    providerFeeModel: feeInfo.feeModel,
+    capacitySource: feeInfo.source,
+  });
+}
+
+export function hasSupportedFlashCapacity(opportunity, snapshot) {
+  const candidates = [];
+  const aave = hasAaveFlashCapacity(opportunity, snapshot?.aave);
+  if (aave.available) {
+    const baseNetUsd = finiteNumber(opportunity?.netProfitUsd);
+    const baseNetPercent = finiteNumber(opportunity?.netProfitPercent);
+    if (baseNetUsd !== null && baseNetPercent !== null && baseNetUsd > 0 && baseNetPercent >= 0) {
+      candidates.push({
+        ...aave,
+        provider: 'Aave V3',
+        adjustedNetProfitUsd: baseNetUsd,
+        adjustedNetProfitPercent: baseNetPercent,
+        providerFeeUsd: finiteNumber(opportunity?.flashLoanFeeUsd) ?? 0,
+        providerFeeModel: 'AAVE_V3_POOL_PREMIUM_ALREADY_INCLUDED',
+        capacitySource: 'AAVE_V3_RESERVE',
+      });
+    }
+  }
+
+  const providers = Array.isArray(snapshot?.providers?.providers) ? snapshot.providers.providers : [];
+  for (const provider of providers) {
+    if (!provider || ['READ_ERROR', 'NOT_DEPLOYED_ON_CHAIN', 'NO_LIQUIDITY'].includes(String(provider.status || '').toUpperCase())) continue;
+    const providerName = String(provider.protocol || provider.name || 'Unknown provider');
+    for (const asset of Array.isArray(provider.assets) ? provider.assets : []) {
+      const feeInfo = verifiedProviderFeeRate(asset);
+      if (!feeInfo || !assetMatchesOpportunity(asset, opportunity)) continue;
+      const name = feeInfo.source === 'MORPHO_BLUE' ? 'Morpho Blue'
+        : feeInfo.source === 'SPARK_LEND' ? 'SparkLend'
+          : feeInfo.source === 'CURVE_CRVUSD_FLASH' ? 'Curve crvUSD FlashLender'
+            : feeInfo.source === 'AAVE_GHO_FLASHMINTER' ? 'Aave GHO FlashMinter'
+              : providerName;
+      addProviderCandidate(candidates, opportunity, name, asset, feeInfo);
+    }
+  }
+
+  if (!candidates.length) {
+    return {
+      available: false,
+      reason: aave.reason === 'AAVE_CAPACITY_SNAPSHOT_MISSING' && !snapshot?.providers
+        ? 'ALL_PROVIDER_CAPACITY_SNAPSHOTS_MISSING'
+        : 'NO_SUPPORTED_PROFITABLE_FLASH_CAPACITY',
+    };
+  }
+  candidates.sort((left, right) => right.adjustedNetProfitUsd - left.adjustedNetProfitUsd);
+  return candidates[0];
 }
 
 export function makeOpportunityKey(chain, opportunity) {
