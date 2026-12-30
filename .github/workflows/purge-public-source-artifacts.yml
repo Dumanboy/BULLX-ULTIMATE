@@ -1,0 +1,96 @@
+name: Purge public Android source distributions
+
+on:
+  workflow_run:
+    workflows:
+      - Prepare Flash Loan multi-store release
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type PURGE_ANDROID_SOURCES to remove source-bearing public distributions
+        required: true
+        type: string
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  purge:
+    if: (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && inputs.confirm == 'PURGE_ANDROID_SOURCES')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove source archives from Releases and source-bearing Actions artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          repo = os.environ["REPO"]
+          token = os.environ["GH_TOKEN"]
+          base = "https://api.github.com"
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "BULLX-source-artifact-cleanup",
+          }
+
+          def api(method, path):
+              request = urllib.request.Request(base + path, headers=headers, method=method)
+              with urllib.request.urlopen(request, timeout=45) as response:
+                  raw = response.read()
+                  return json.loads(raw.decode("utf-8")) if raw else None
+
+          release_assets_deleted = 0
+          page = 1
+          while True:
+              releases = api("GET", f"/repos/{repo}/releases?per_page=100&page={page}") or []
+              if not releases:
+                  break
+              for release in releases:
+                  for asset in release.get("assets", []):
+                      name = asset.get("name", "").lower()
+                      keep_internal_build_input = (
+                          release.get("tag_name") == "v2.0.0"
+                          and asset.get("name") == "Flash-Loan-Android-Source-v2.0.0.zip"
+                      )
+                      if "source" in name and not keep_internal_build_input:
+                          api("DELETE", f"/repos/{repo}/releases/assets/{asset['id']}")
+                          release_assets_deleted += 1
+                          print(f"Deleted source release asset id={asset['id']} tag={release.get('tag_name')}")
+              page += 1
+
+          artifacts_deleted = 0
+          page = 1
+          while True:
+              payload = api("GET", f"/repos/{repo}/actions/artifacts?per_page=100&page={page}") or {}
+              artifacts = payload.get("artifacts", [])
+              if not artifacts:
+                  break
+              for artifact in artifacts:
+                  name = artifact.get("name", "")
+                  low = name.lower()
+                  source_bearing = (
+                      "source" in low
+                      or "signing-required" in low
+                      or name == "Flash-Loan-Android-v2.1.0-Store-Release"
+                  )
+                  if source_bearing:
+                      api("DELETE", f"/repos/{repo}/actions/artifacts/{artifact['id']}")
+                      artifacts_deleted += 1
+                      print(f"Deleted source-bearing Actions artifact id={artifact['id']} name={name}")
+              page += 1
+
+          print(f"PURGE_COMPLETE release_assets={release_assets_deleted} actions_artifacts={artifacts_deleted}")
+          PY

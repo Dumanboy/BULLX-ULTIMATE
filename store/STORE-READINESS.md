@@ -1,7 +1,7 @@
 # Flash Loan — Multi-store publication checklist
 
 **Current baseline reviewed:** Android 2.0.0, package `io.bullx.console`, versionCode 23, targetSdk 36.  
-**Next prepared release target:** Android 2.1.0, versionCode 24.  
+**Next hardened release target:** Android 2.1.1, versionCode 25.  
 **Status:** Not yet store-ready until release signing, privacy/legal fields and financial-service declarations are completed.
 
 ## Verified technical baseline
@@ -26,7 +26,7 @@ The workflow now prepares two deliberately different Android distributions. **Go
 | Myket | Signed release `.apk` | The same stable release key |
 | Direct download / other APK stores | Signed release `.apk` | The same stable release key |
 
-The 2.1.0 workflow builds a signed APK and AAB only when the GitHub Actions secret `BULLX_ANDROID_SIGNING_BUNDLE` is configured. The secret is a JSON object with `keystoreBase64`, `storePassword`, `keyAlias` and `keyPassword`. Add it in GitHub → Repository Settings → Secrets and variables → Actions. Do not put the keystore, passwords or JSON bundle in the repository or chat.
+The 2.1.1 workflow builds a signed APK and AAB only when the GitHub Actions secret `BULLX_ANDROID_SIGNING_BUNDLE` is configured. The secret is a JSON object with `keystoreBase64`, `storePassword`, `keyAlias` and `keyPassword`. Add it in GitHub → Repository Settings → Secrets and variables → Actions. Do not put the keystore, passwords or JSON bundle in the repository or chat.
 
 For Google Play, decide whether to provide the same app-signing key used for the APK stores or accept a Google-managed app-signing key. If Google signs Play installs with a different certificate, an APK installed from another store generally cannot update that Play installation in place. Keep the package ID and signing strategy consistent before the first production rollout.
 
@@ -74,3 +74,15 @@ The Play candidate is prepared as a consumption-only client: it accepts an acces
 ### Signing-secret validation
 
 After replacing `BULLX_ANDROID_SIGNING_BUNDLE`, run **Prepare Flash Loan multi-store release** from Actions. A valid configuration must report signing configured, pass `keytool -list` for the expected alias, build the release APK/AAB, and pass APK/AAB signature verification. Confirm the signing certificate SHA-256 fingerprint matches the archived release certificate. Never print or upload the bundle, passwords, or keystore contents in logs or artifacts.
+
+
+## Source, binary and repository hardening
+
+- Android release variants enable R8 code shrinking/obfuscation and resource shrinking. The build must retain and inspect each variant's R8 mapping file.
+- The app pins the release signing-certificate SHA-256 digest. If the installed app is re-signed with a different certificate, WalletConnect initialization and the LIVE transaction-request path remain disabled.
+- The release workflow checks both APK certificate digests against the approved fingerprint and does not upload source archives or an unsigned source bundle as an Actions artifact.
+- Legacy workflows that published Android source archives are retired. Old source-named release assets and source-bearing Actions artifacts are scheduled for deletion by the repository cleanup workflow.
+- **Required repository setting:** change this repository to **Private**. A public Git repository, public release assets, and public Actions artifacts are all copyable. Removing source archives does not hide source in public Git history.
+- **Required branch rule:** protect `main` with a ruleset. Require pull requests, block force pushes and branch deletion, require CodeQL checks, and prevent administrators from bypassing the rule unless emergency recovery is needed. The `.github/CODEOWNERS` file identifies the owner for protected paths; it is only enforced when the branch rule requires code-owner review.
+- Keep API secrets, signing material, provider credentials and execution authority on the server. An APK must not contain private API keys, wallet keys, backend master tokens or contract-owner credentials.
+- No client-side technique can make an APK impossible to copy or reverse engineer. R8 and signature pinning are deterrents; for access control use server-side license validation, device limits and server-verified Play Integrity or equivalent attestation. Do not rely on a client-only check for authorization.

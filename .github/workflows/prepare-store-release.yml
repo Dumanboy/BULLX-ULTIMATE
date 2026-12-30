@@ -3,6 +3,7 @@ name: Prepare Flash Loan multi-store release
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - '.github/workflows/prepare-store-release.yml'
       - 'scripts/android/prepare-store-release.py'
@@ -14,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    name: Audit and prepare Android 2.1.0 store packages
+    name: Audit and prepare Android 2.1.1 store packages
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout release metadata
@@ -73,11 +74,12 @@ jobs:
           gradle --no-daemon clean :app:lintAlternativeStoresRelease :app:testAlternativeStoresDebugUnitTest :app:assembleAlternativeStoresRelease
           ALT_APK=app/build/outputs/apk/alternativeStores/release/app-alternativeStores-release.apk
           test -s "$ALT_APK"
+          test -s app/build/outputs/mapping/alternativeStoresRelease/mapping.txt
           ALT_CONFIG="$(find app/build/generated/source/buildConfig -path '*alternativeStores*' -name BuildConfig.java -print -quit)"
           test -n "$ALT_CONFIG"
           grep -F 'ENABLE_WALLET_TRADING = true' "$ALT_CONFIG"
           mkdir -p "$GITHUB_WORKSPACE/dist/store"
-          cp "$ALT_APK" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.0-bazaar-myket-release.apk"
+          cp "$ALT_APK" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.1-bazaar-myket-release.apk"
 
       - name: Build read-only App Bundle for Google Play
         if: steps.prepare.outputs.configured == 'true'
@@ -90,6 +92,7 @@ jobs:
           PLAY_AAB=app/build/outputs/bundle/googlePlayRelease/app-googlePlay-release.aab
           test -s "$PLAY_APK"
           test -s "$PLAY_AAB"
+          test -s app/build/outputs/mapping/googlePlayRelease/mapping.txt
           PLAY_CONFIG="$(find app/build/generated/source/buildConfig -path '*googlePlay*' -name BuildConfig.java -print -quit)"
           test -n "$PLAY_CONFIG"
           grep -F 'ENABLE_WALLET_TRADING = false' "$PLAY_CONFIG"
@@ -98,8 +101,8 @@ jobs:
             echo "Google Play variant must not register the WalletConnect deep link." >&2
             exit 1
           fi
-          cp "$PLAY_APK" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.0-google-play-test.apk"
-          cp "$PLAY_AAB" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.0-google-play.aab"
+          cp "$PLAY_APK" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.1-google-play-test.apk"
+          cp "$PLAY_AAB" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.1-google-play.aab"
 
       - name: Build debug diagnostic only (release key not configured)
         if: steps.prepare.outputs.configured != 'true'
@@ -115,18 +118,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ALT_APK=dist/store/Flash-Loan-Android-v2.1.0-bazaar-myket-release.apk
-          PLAY_APK=dist/store/Flash-Loan-Android-v2.1.0-google-play-test.apk
-          PLAY_AAB=dist/store/Flash-Loan-Android-v2.1.0-google-play.aab
+          ALT_APK=dist/store/Flash-Loan-Android-v2.1.1-bazaar-myket-release.apk
+          PLAY_APK=dist/store/Flash-Loan-Android-v2.1.1-google-play-test.apk
+          PLAY_AAB=dist/store/Flash-Loan-Android-v2.1.1-google-play.aab
           test -s "$ALT_APK"
           test -s "$PLAY_APK"
           test -s "$PLAY_AAB"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$ALT_APK")"
-          grep -F "package: name='io.bullx.console' versionCode='24' versionName='2.1.0'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='25' versionName='2.1.1'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           PLAY_BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$PLAY_APK")"
-          grep -F "package: name='io.bullx.console' versionCode='24' versionName='2.1.0'" <<< "$PLAY_BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='25' versionName='2.1.1'" <<< "$PLAY_BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$PLAY_BADGING"
           PERMISSIONS="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump permissions "$ALT_APK")"
           grep -F "android.permission.INTERNET" <<< "$PERMISSIONS"
@@ -135,8 +138,11 @@ jobs:
             echo "Unexpected sensitive permission in release APK" >&2
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$ALT_APK"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$PLAY_APK"
+          ALT_CERT_OUTPUT="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$ALT_APK")"
+          PLAY_CERT_OUTPUT="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$PLAY_APK")"
+          EXPECTED_CERT_SHA256="49ee5a86b1da67aee1846237cc906141870b8245c93d574cded0a34b73abb8ca"
+          grep -F "certificate SHA-256 digest: $EXPECTED_CERT_SHA256" <<< "$ALT_CERT_OUTPUT"
+          grep -F "certificate SHA-256 digest: $EXPECTED_CERT_SHA256" <<< "$PLAY_CERT_OUTPUT"
           jarsigner -verify "$PLAY_AAB" >/dev/null
           sha256sum dist/store/* | tee dist/store/SHA256SUMS.txt
 
@@ -147,9 +153,6 @@ jobs:
           set -euo pipefail
           mkdir -p dist/store-metadata
           cp legal/PRIVACY-POLICY.md legal/TERMS-OF-USE.md store/STORE-READINESS.md store/STORE-LISTING-FA.md store/STORE-LISTING-EN.md dist/store-metadata/
-          if [[ -d project/android ]]; then
-            (cd project/android && zip -qr "$GITHUB_WORKSPACE/dist/Flash-Loan-Android-v2.1.0-source.zip" .)
-          fi
           if [[ -d dist/store ]]; then
             cp -a dist/store/. dist/store-metadata/
           fi
@@ -158,21 +161,10 @@ jobs:
         if: steps.prepare.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Flash-Loan-Android-v2.1.0-Store-Release
+          name: Flash-Loan-Android-v2.1.1-Store-Release
           path: |
             dist/store/
-            dist/Flash-Loan-Android-v2.1.0-source.zip
             dist/store-metadata/
           if-no-files-found: error
           retention-days: 90
 
-      - name: Upload audit bundle — signing required
-        if: steps.prepare.outputs.configured != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Flash-Loan-Android-v2.1.0-Signing-Required
-          path: |
-            project/android/
-            dist/store-metadata/
-          if-no-files-found: error
-          retention-days: 14

@@ -1,0 +1,8 @@
+# Centralize review for security-sensitive project changes.
+* @Dumanboy
+/.github/ @Dumanboy
+/.github/workflows/ @Dumanboy
+/scripts/ @Dumanboy
+/android-parts/ @Dumanboy
+/legal/ @Dumanboy
+/store/ @Dumanboy
