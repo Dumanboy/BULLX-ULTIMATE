@@ -1,0 +1,65 @@
+# Flash Loan — Multi-store publication checklist
+
+**Current baseline reviewed:** Android 2.0.0, package `io.bullx.console`, versionCode 23, targetSdk 36.  
+**Next prepared release target:** Android 2.1.0, versionCode 24.  
+**Status:** Not yet store-ready until release signing, privacy/legal fields and financial-service declarations are completed.
+
+## Verified technical baseline
+
+- `minSdk=26`, `targetSdk=36`, `compileSdk=37`.
+- Only `INTERNET` and `ACCESS_NETWORK_STATE` appear in the Android source manifest.
+- `android:usesCleartextTraffic=false`.
+- `android:allowBackup=false`.
+- The access code is encrypted with AES/GCM using Android Keystore.
+- Wallet signing occurs in an external wallet through Reown AppKit / WalletConnect.
+- Package ID is `io.bullx.console`; do not change it after the first store publication.
+- The 2.0.0 artifact is a **debug-signed APK**, not a production release.
+
+## Required build outputs
+
+| Store / channel | Required artifact | Signing |
+|---|---|---|
+| Google Play | `.aab` Android App Bundle | Upload key; enroll in Play App Signing |
+| Cafe Bazaar | Signed release `.apk` | Stable private release key |
+| Myket | Signed release `.apk` | The same stable release key |
+| Direct download / other APK stores | Signed release `.apk` | The same stable release key |
+
+The 2.1.0 workflow builds a signed APK and AAB only when the GitHub Actions secret `BULLX_ANDROID_SIGNING_BUNDLE` is configured. The secret is a JSON object with `keystoreBase64`, `storePassword`, `keyAlias` and `keyPassword`. Add it in GitHub → Repository Settings → Secrets and variables → Actions. Do not put the keystore, passwords or JSON bundle in the repository or chat.
+
+For Google Play, decide whether to provide the same app-signing key used for the APK stores or accept a Google-managed app-signing key. If Google signs Play installs with a different certificate, an APK installed from another store generally cannot update that Play installation in place. Keep the package ID and signing strategy consistent before the first production rollout.
+
+## Google Play requirements
+
+- Upload the signed AAB; new Play apps use Android App Bundles and Play App Signing.
+- Verify the Play Console package registration and developer identity status.
+- Complete the Data safety form based on the actual production backend, AI and WalletConnect integrations.
+- Publish a public, non-editable privacy-policy URL and link it both in the store listing and inside the app.
+- Complete the Financial features declaration accurately. The app presents crypto-market information and can prepare crypto transaction requests through an external wallet. Do not declare that it has no financial features.
+- Obtain legal review of the crypto-exchange / software-wallet classification and the countries selected for distribution. Google Play's policy lists EU jurisdictions, including Belgium and the Netherlands, for which a CASP authorization under MiCA may be required if the app's actual service falls within the covered crypto-asset service category.
+- Add a clear disclosure that the current Flash Loan provider-capacity view is read-only and does not execute a flash loan.
+- Complete content rating, app access instructions, developer contact, store listing, screenshots and review notes.
+
+## Cafe Bazaar and Myket
+
+- Upload the production-signed APK, not the debug APK or source ZIP.
+- Keep package ID, versionCode and signing certificate stable for updates.
+- Provide accurate Persian description, category, screenshots, support contact and privacy policy.
+- Disclose external wallet connection and user-approved transaction requests.
+- Submit through each store's developer dashboard and follow its current review feedback. Store-specific acceptance cannot be guaranteed by a build.
+
+## Google Play Protect and Android developer verification
+
+- Do not ask users to disable Play Protect, ignore scan prompts or sideload an unsigned/debug APK.
+- A first-time "App scan recommended" prompt can appear for an app Play Protect has not seen before. It is not necessarily a malware verdict. Distribution through Google Play, a verified developer identity, a consistent signing certificate and a clean, reviewable binary reduce avoidable trust friction; they cannot guarantee that no scan prompt or warning will ever appear.
+- For distribution outside Google Play, register the verified developer identity and package name in Android Developer Console where applicable. Google says developer-verification protections began on 30 September 2026 in Brazil, Indonesia, Singapore and Thailand, with broader rollout planned for 2027.
+
+## Legal and operational blockers to close
+
+- [ ] Replace every bracketed field in `legal/PRIVACY-POLICY.md` and `legal/TERMS-OF-USE.md`.
+- [ ] Confirm API, Cloudflare, AI provider, Reown and RPC data flows and retention periods.
+- [ ] Confirm whether the app creates a user account or only validates an access code; implement account/data deletion if required.
+- [ ] Obtain jurisdiction-specific legal review of crypto transaction functionality and CASP / financial-service requirements.
+- [ ] Complete the Play Financial features and Data safety declarations.
+- [ ] Add final localized screenshots and store artwork captured from the release build.
+- [ ] Test install, update and uninstall on clean Android 8–17 devices and on devices with Play Protect enabled.
+- [ ] Verify release APK certificate and AAB upload signature fingerprints; archive the keystore securely and maintain tested backups.
