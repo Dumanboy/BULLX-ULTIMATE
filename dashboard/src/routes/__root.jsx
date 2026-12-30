@@ -11,10 +11,10 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "BULLX Ultimate — Night Terminal" },
+      { title: "Flash Loan — Atomic Liquidity Console" },
       {
         name: "description",
-        content: "کنسول شب BULLX برای پایش بازار چندزنجیره‌ای، محاسبه سود خالص برآوردی، ژورنال و کنترل‌های امنیتی در Paper Mode.",
+        content: "کنسول Flash Loan برای پایش نقدینگی چندزنجیره‌ای، بررسی ظرفیت ارائه‌دهندگان و تحلیل بازده خالص در حالت مشاهده و Paper Mode.",
       },
       { name: "theme-color", content: "#080d13" },
     ],
