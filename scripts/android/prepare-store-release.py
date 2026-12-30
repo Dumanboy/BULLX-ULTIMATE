@@ -117,7 +117,32 @@ def prepare_source() -> None:
         main = main.replace(old, new)
 
     marker = '                Text("کد در Android Keystore با AES/GCM رمزنگاری می‌شود و به‌صورت متن ساده ذخیره نمی‌شود.", color = TextMuted, fontSize = 10.sp)\n'
+    # Google Play consumption-only variant: no in-app external checkout or USDT purchase link.
+    main, purchase_call_count = re.subn(
+        r",\\s*onOpenPurchase\\s*=\\s*\\{.*?\\n\\s*\\}",
+        "",
+        main,
+        count=1,
+        flags=re.S,
+    )
+    if purchase_call_count != 1:
+        raise SystemExit("External license-purchase callback was not found or was ambiguous")
+    main = main.replace(
+        "    onOpenWebsite: () -> Unit,\\n    onOpenPurchase: () -> Unit",
+        "    onOpenWebsite: () -> Unit",
+        1,
+    )
+    main, purchase_button_count = re.subn(
+        r"\\n\\s*OutlinedButton\\(onClick = onOpenPurchase,.*?\\n\\s*\\}",
+        "",
+        main,
+        count=1,
+        flags=re.S,
+    )
+    if purchase_button_count != 1:
+        raise SystemExit("External purchase button was not found or was ambiguous")
     main = replace_once(main, marker, marker + """                Text("کد دسترسی را فقط برای API مورداعتماد خود وارد کنید؛ کد به دامنهٔ API تنظیم‌شده ارسال می‌شود.", color = Warn, fontSize = 10.sp)
+                Text("در این نسخه خرید درون‌برنامه‌ای یا پیوند پرداخت خارجی ارائه نمی‌شود؛ کد دسترسی باید از قبل تهیه شده باشد.", color = TextMuted, fontSize = 10.sp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center
