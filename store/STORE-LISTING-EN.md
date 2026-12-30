@@ -27,6 +27,7 @@ The Flash Loan provider-capacity screen is read-only in the current release and 
 The app does not ask users to provide a private key or recovery phrase. Transaction signing is handled by the external wallet.
 
 An access code is required for protected features. An Internet connection is required.
+The access code must already have been obtained; the app does not sell access or link to an external checkout in the Google Play version.
 
 ## Publisher details — required before submission
 - Legal publisher: [FULL LEGAL NAME]
