@@ -7,28 +7,28 @@
 @layer base {
   :root {
     /* BULLX NIGHT TERMINAL — midnight navy, phosphor lime, cool steel */
-    --background: 218 36% 5%;
-    --foreground: 190 22% 92%;
-    --card: 216 32% 8%;
-    --card-foreground: 190 22% 92%;
-    --popover: 216 32% 8%;
-    --popover-foreground: 190 22% 92%;
-    --primary: 78 92% 61%;
-    --primary-foreground: 218 36% 5%;
-    --secondary: 214 27% 12%;
-    --secondary-foreground: 190 22% 92%;
-    --muted: 214 25% 12%;
-    --muted-foreground: 210 14% 57%;
-    --accent: 190 28% 66%;
-    --accent-foreground: 218 36% 5%;
+    --background: 222 48% 6%;
+    --foreground: 186 34% 94%;
+    --card: 220 40% 10%;
+    --card-foreground: 186 34% 94%;
+    --popover: 220 40% 10%;
+    --popover-foreground: 186 34% 94%;
+    --primary: 169 94% 52%;
+    --primary-foreground: 222 48% 6%;
+    --secondary: 214 36% 15%;
+    --secondary-foreground: 186 34% 94%;
+    --muted: 214 32% 14%;
+    --muted-foreground: 210 18% 63%;
+    --accent: 188 85% 68%;
+    --accent-foreground: 222 48% 6%;
     --destructive: 358 76% 59%;
-    --destructive-foreground: 218 36% 5%;
-    --border: 213 26% 18%;
-    --input: 213 26% 18%;
-    --ring: 78 92% 61%;
-    --radius: 0rem;
-    --chart-1: 78 92% 61%;
-    --chart-2: 190 72% 55%;
+    --destructive-foreground: 222 48% 6%;
+    --border: 214 30% 22%;
+    --input: 214 30% 22%;
+    --ring: 169 94% 52%;
+    --radius: 0.875rem;
+    --chart-1: 169 94% 52%;
+    --chart-2: 195 90% 58%;
     --chart-3: 207 25% 72%;
     --chart-4: 210 14% 48%;
     --chart-5: 358 76% 59%;
@@ -38,45 +38,39 @@
     --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
     --sidebar-background: 216 32% 8%;
     --sidebar-foreground: 190 22% 92%;
-    --sidebar-primary: 78 92% 61%;
-    --sidebar-primary-foreground: 218 36% 5%;
-    --sidebar-accent: 214 27% 12%;
-    --sidebar-accent-foreground: 190 22% 92%;
-    --sidebar-border: 213 26% 18%;
-    --sidebar-ring: 78 92% 61%;
+    --sidebar-primary: 169 94% 52%;
+    --sidebar-primary-foreground: 222 48% 6%;
+    --sidebar-accent: 214 36% 15%;
+    --sidebar-accent-foreground: 186 34% 94%;
+    --sidebar-border: 214 30% 22%;
+    --sidebar-ring: 169 94% 52%;
   }
 
   .dark {
-    --background: 218 36% 5%;
-    --foreground: 190 22% 92%;
-    --card: 216 32% 8%;
-    --card-foreground: 190 22% 92%;
-    --popover: 216 32% 8%;
-    --popover-foreground: 190 22% 92%;
-    --primary: 78 92% 61%;
-    --primary-foreground: 218 36% 5%;
-    --secondary: 214 27% 12%;
-    --secondary-foreground: 190 22% 92%;
-    --muted: 214 25% 12%;
-    --muted-foreground: 210 14% 57%;
-    --accent: 190 28% 66%;
-    --accent-foreground: 218 36% 5%;
+    --background: 222 48% 6%;
+    --foreground: 186 34% 94%;
+    --card: 220 40% 10%;
+    --card-foreground: 186 34% 94%;
+    --popover: 220 40% 10%;
+    --popover-foreground: 186 34% 94%;
+    --primary: 169 94% 52%;
+    --primary-foreground: 222 48% 6%;
+    --secondary: 214 36% 15%;
+    --secondary-foreground: 186 34% 94%;
+    --muted: 214 32% 14%;
+    --muted-foreground: 210 18% 63%;
+    --accent: 188 85% 68%;
+    --accent-foreground: 222 48% 6%;
     --destructive: 358 76% 59%;
-    --destructive-foreground: 218 36% 5%;
-    --border: 213 26% 18%;
-    --input: 213 26% 18%;
-    --ring: 78 92% 61%;
-    --chart-1: 78 92% 61%;
-    --chart-2: 190 72% 55%;
+    --destructive-foreground: 222 48% 6%;
+    --border: 214 30% 22%;
+    --input: 214 30% 22%;
+    --ring: 169 94% 52%;
+    --chart-1: 169 94% 52%;
+    --chart-2: 195 90% 58%;
     --chart-3: 207 25% 72%;
     --chart-4: 210 14% 48%;
     --chart-5: 358 76% 59%;
-  }
-
-  *,
-  ::before,
-  ::after {
-    border-radius: 0 !important;
   }
 
   * {
@@ -95,9 +89,9 @@
     font-feature-settings: "ss01";
     background-color: hsl(var(--background));
     background-image:
-      linear-gradient(rgba(117, 153, 177, 0.045) 1px, transparent 1px),
+      linear-gradient(rgba(73, 220, 207, 0.055) 1px, transparent 1px),
       linear-gradient(90deg, rgba(117, 153, 177, 0.045) 1px, transparent 1px),
-      radial-gradient(ellipse at 50% -18%, rgba(86, 126, 145, 0.16), transparent 58%);
+      radial-gradient(ellipse at 50% -18%, rgba(27, 170, 179, 0.2), transparent 58%);
     background-size: 44px 44px, 44px 44px, 100% 100%;
     background-attachment: fixed;
   }
@@ -147,6 +141,7 @@
   }
 
   .terminal-header {
+    border-radius: 0 0 18px 18px;
     background: hsl(var(--background) / 0.93);
     border-bottom: 1px solid hsl(var(--primary) / 0.3);
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
@@ -169,6 +164,7 @@
   }
 
   .terminal-nav-link {
+    border-radius: 10px;
     position: relative;
     display: inline-flex;
     min-height: 36px;
@@ -195,6 +191,7 @@
   }
 
   .terminal-status {
+    border-radius: 999px;
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -260,6 +257,7 @@
   }
 
   .panel {
+    border-radius: 18px;
     position: relative;
     border: 1px solid hsl(var(--border));
     background: linear-gradient(155deg, hsl(var(--card)), hsl(var(--card) / 0.82));
@@ -278,7 +276,7 @@
   }
 
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 border border-foreground/60 px-5 py-2.5 text-[12px] no-underline transition-colors duration-200;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-foreground/60 px-5 py-2.5 text-[12px] no-underline transition-colors duration-200;
     min-height: 38px;
   }
 
