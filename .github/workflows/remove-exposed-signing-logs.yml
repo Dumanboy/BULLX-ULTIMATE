@@ -1,0 +1,43 @@
+name: Remove exposed Android signing logs
+
+on:
+  push:
+    paths:
+      - '.github/workflows/remove-exposed-signing-logs.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: remove-exposed-signing-logs
+  cancel-in-progress: false
+
+jobs:
+  delete-only-listed-runs:
+    name: Delete four identified exposed-log runs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete the four explicitly listed workflow runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_ids=(
+            52763371263
+            52765158975
+            52765342649
+            52765902650
+          )
+
+          for run_id in "${run_ids[@]}"; do
+            echo "Deleting explicitly approved workflow run: ${run_id}"
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}"
+            if gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" >/dev/null 2>&1; then
+              echo "Run ${run_id} still exists after deletion." >&2
+              exit 1
+            fi
+            echo "Verified deleted: ${run_id}"
+          done
