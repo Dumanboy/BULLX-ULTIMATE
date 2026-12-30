@@ -1,7 +1,7 @@
 # Flash Loan — Multi-store publication checklist
 
 **Current baseline reviewed:** Android 2.0.0, package `io.bullx.console`, versionCode 23, targetSdk 36.  
-**Next hardened release target:** Android 2.1.1, versionCode 25.  
+**Next hardened release target:** Android 2.1.2, versionCode 26.  
 **Status:** Not yet store-ready until release signing, privacy/legal fields and financial-service declarations are completed.
 
 ## Verified technical baseline
@@ -26,7 +26,7 @@ The workflow now prepares two deliberately different Android distributions. **Go
 | Myket | Signed release `.apk` | The same stable release key |
 | Direct download / other APK stores | Signed release `.apk` | The same stable release key |
 
-The 2.1.1 workflow builds a signed APK and AAB only when the GitHub Actions secret `BULLX_ANDROID_SIGNING_BUNDLE` is configured. The secret is a JSON object with `keystoreBase64`, `storePassword`, `keyAlias` and `keyPassword`. Add it in GitHub → Repository Settings → Secrets and variables → Actions. Do not put the keystore, passwords or JSON bundle in the repository or chat.
+The 2.1.2 workflow builds signed read-only APKs and an AAB only when the GitHub Actions secret `BULLX_ANDROID_SIGNING_BUNDLE` is configured. The secret is a JSON object with `keystoreBase64`, `storePassword`, `keyAlias` and `keyPassword`. Add it in GitHub → Repository Settings → Secrets and variables → Actions. Do not put the keystore, passwords or JSON bundle in the repository or chat.
 
 For Google Play, decide whether to provide the same app-signing key used for the APK stores or accept a Google-managed app-signing key. If Google signs Play installs with a different certificate, an APK installed from another store generally cannot update that Play installation in place. Keep the package ID and signing strategy consistent before the first production rollout.
 
@@ -86,3 +86,16 @@ After replacing `BULLX_ANDROID_SIGNING_BUNDLE`, run **Prepare Flash Loan multi-s
 - **Required branch rule:** protect `main` with a ruleset. Require pull requests, block force pushes and branch deletion, require CodeQL checks, and prevent administrators from bypassing the rule unless emergency recovery is needed. The `.github/CODEOWNERS` file identifies the owner for protected paths; it is only enforced when the branch rule requires code-owner review.
 - Keep API secrets, signing material, provider credentials and execution authority on the server. An APK must not contain private API keys, wallet keys, backend master tokens or contract-owner credentials.
 - No client-side technique can make an APK impossible to copy or reverse engineer. R8 and signature pinning are deterrents; for access control use server-side license validation, device limits and server-verified Play Integrity or equivalent attestation. Do not rely on a client-only check for authorization.
+
+
+## Android 2.1.2 stable read-only release
+
+- The native Transactions/LIVE screen and its navigation route are removed from the Android app.
+- WalletConnect initialization, callback deep links and external transaction requests are disabled in both Android distribution flavors.
+- The Bazaar/Myket APK and Google Play APK/AAB are all read-only. They do not connect wallets, create signed transactions, or broadcast on-chain operations.
+- The Finance/Flash Loan information screen remains available as a read-only provider-capacity and market-data view. It must not be described as a live flash-loan executor.
+- Support contact in Settings: Telegram @TelTel (https://t.me/TelTel).
+- Version: 2.1.2, versionCode 26, same applicationId and approved release certificate as earlier builds.
+- Release notes and checksums are published in GitHub Release v2.1.2; no Android source archive is attached to the release.
+
+Do not switch either flavor back to wallet-enabled mode without a separate approved release that has verified signer infrastructure, chain-specific executable quotes, deployed executor addresses, fork/simulation tests, nonce/idempotency controls and formal review.
