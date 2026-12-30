@@ -148,8 +148,8 @@ def prepare_source() -> None:
 
     main = replace_once(
         main,
-        "        setIntent(intent)\\n        intent.data?.let",
-        "        setIntent(intent)\\n        if (!BuildConfig.ENABLE_WALLET_TRADING) return\\n        intent.data?.let",
+        "        if (!WalletRuntime.isInitialized.value) return",
+        "        if (!BuildConfig.ENABLE_WALLET_TRADING || !WalletRuntime.isInitialized.value) return",
         "WalletConnect deep-link guard",
     )
 
