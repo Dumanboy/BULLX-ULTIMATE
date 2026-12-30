@@ -16,6 +16,8 @@
 - The 2.0.0 artifact is a **debug-signed APK**, not a production release.
 
 ## Required build outputs
+The workflow now prepares two deliberately different Android distributions. **Google Play:** a read-only AAB (`googlePlay` flavor) with WalletConnect initialization, deep links, Live Trading navigation and external dashboard checkout/linking disabled. **Cafe Bazaar / Myket:** a signed APK (`alternativeStores` flavor) retaining the optional external-wallet transaction workflow. Do not upload the wallet-enabled APK to Google Play unless the publisher has completed legal classification and every applicable crypto-exchange / software-wallet authorization and declaration.
+
 
 | Store / channel | Required artifact | Signing |
 |---|---|---|
