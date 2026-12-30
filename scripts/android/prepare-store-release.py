@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Prepare the audited Flash Loan Android source tree for store builds."""
+
+from pathlib import Path
+import base64
+import os
+import re
+import xml.etree.ElementTree as ET
+
+ROOT = Path("project/android")
+ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
+
+
+def replace_once(text: str, old: str, new: str, label: str) -> str:
+    if old not in text:
+        raise SystemExit(f"Required source marker missing: {label}")
+    return text.replace(old, new, 1)
+
+
+def prepare_source() -> None:
+    gradle_file = ROOT / "app/build.gradle.kts"
+    gradle = gradle_file.read_text()
+    if 'versionName = "2.0.0"' not in gradle or "versionCode = 23" not in gradle:
+        raise SystemExit("Unexpected Android source baseline; expected 2.0.0 / versionCode 23")
+    gradle = gradle.replace("versionCode = 23", "versionCode = 24", 1)
+    gradle = gradle.replace('versionName = "2.0.0"', 'versionName = "2.1.0"', 1)
+    if "targetSdk = 36" not in gradle:
+        raise SystemExit("targetSdk must remain API 36 or newer")
+    gradle_file.write_text(gradle)
+
+    manifest_file = ROOT / "app/src/main/AndroidManifest.xml"
+    manifest_text = manifest_file.read_text()
+    manifest_text = manifest_text.replace(
+        'android:icon="@drawable/bullx_icon"', 'android:icon="@mipmap/ic_launcher"'
+    )
+    manifest_text = manifest_text.replace(
+        'android:roundIcon="@drawable/bullx_icon"', 'android:roundIcon="@mipmap/ic_launcher_round"'
+    )
+    manifest_text = manifest_text.replace("@style/Theme.Bullx", "@style/Theme.FlashLoan")
+    manifest_file.write_text(manifest_text)
+
+    manifest_xml = ET.parse(manifest_file).getroot()
+    app = manifest_xml.find("application")
+    if app is None:
+        raise SystemExit("Android application node is missing")
+    if app.get(ANDROID_NS + "allowBackup") != "false":
+        raise SystemExit("allowBackup must remain false")
+    if app.get(ANDROID_NS + "usesCleartextTraffic") != "false":
+        raise SystemExit("cleartext traffic must remain disabled")
+    permissions = {p.get(ANDROID_NS + "name") for p in manifest_xml.findall("uses-permission")}
+    allowed = {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"}
+    if permissions != allowed:
+        raise SystemExit("Unexpected manifest permissions: " + repr(sorted(permissions)))
+
+    styles_file = ROOT / "app/src/main/res/values/styles.xml"
+    styles = styles_file.read_text()
+    styles = styles.replace('name="Theme.Bullx"', 'name="Theme.FlashLoan"')
+    if 'name="Theme.FlashLoan"' not in styles:
+        raise SystemExit("Flash Loan Android theme missing")
+    styles_file.write_text(styles)
+
+    res = ROOT / "app/src/main/res"
+    foreground = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="108dp" android:height="108dp"
+        android:viewportWidth="108" android:viewportHeight="108">
+        <path android:fillColor="#00000000" android:strokeColor="#159BDA"
+            android:strokeWidth="6" android:strokeLineCap="round"
+            android:pathData="M16,42 C20,20 39,18 55,30 L91,58 C104,68 93,89 77,84 C72,82 67,78 62,74 L20,44 C11,37 12,28 20,22 C28,16 40,18 55,30" />
+        <path android:fillColor="#00000000" android:strokeColor="#31E8DE"
+            android:strokeWidth="5" android:strokeLineCap="round"
+            android:pathData="M92,42 C88,20 69,18 53,30 L17,58 C4,68 15,89 31,84 C36,82 41,78 46,74 L88,44 C97,37 96,28 88,22 C80,16 68,18 53,30" />
+        <path android:fillColor="#BFFF4C" android:pathData="M59,8 L34,54 L52,54 L44,99 L76,44 L57,44 L68,8 Z" />
+    </vector>
+    """
+    (res / "drawable").mkdir(parents=True, exist_ok=True)
+    (res / "drawable/flash_loan_foreground.xml").write_text(foreground)
+    (res / "values/colors.xml").write_text(
+        '<resources><color name="flash_loan_icon_background">#071321</color></resources>\n'
+    )
+    adaptive = """<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+        <background android:drawable="@color/flash_loan_icon_background" />
+        <foreground android:drawable="@drawable/flash_loan_foreground" />
+    </adaptive-icon>
+    """
+    mipmap = res / "mipmap-anydpi-v26"
+    mipmap.mkdir(parents=True, exist_ok=True)
+    (mipmap / "ic_launcher.xml").write_text(adaptive)
+    (mipmap / "ic_launcher_round.xml").write_text(adaptive)
+
+    app_file = ROOT / "app/src/main/java/io/bullx/console/BullxApplication.kt"
+    app_code = app_file.read_text()
+    app_code = replace_once(app_code, 'name = "BULLX Ultimate"', 'name = "Flash Loan"', "Reown app name")
+    app_code = app_code.replace(
+        'description = "Multi-chain DEX execution console"',
+        'description = "Multi-chain DeFi market insights and optional external-wallet transactions"',
+        1,
+    )
+    app_code = app_code.replace('Log.w("BULLX",', 'Log.w("Flash Loan",')
+    app_code = app_code.replace('Log.e("BULLX",', 'Log.e("Flash Loan",')
+    app_file.write_text(app_code)
+
+    live_file = ROOT / "app/src/main/java/io/bullx/console/LiveTradingScreen.kt"
+    live = live_file.read_text().replace(
+        "BULLX فقط تراکنش را آماده می‌کند", "Flash Loan فقط تراکنش را آماده می‌کند"
+    )
+    live_file.write_text(live)
+
+    main_file = ROOT / "app/src/main/java/io/bullx/console/MainActivity.kt"
+    main = main_file.read_text()
+    for old, new in (
+        ("دریافت دادهٔ Finance ابتدا", "دریافت دادهٔ وام آنی ابتدا"),
+        ("دریافت دادهٔ Finance ناموفق بود", "دریافت دادهٔ وام آنی ناموفق بود"),
+        ("برای استفاده از اسکن و Finance", "برای استفاده از اسکن و وام آنی"),
+        ("Markets و Finance (Pages)", "Markets و وام آنی (Pages)"),
+        ("Pages مسیرهای Markets، DEX و Finance را", "Pages مسیرهای Markets، DEX و وام آنی را"),
+    ):
+        main = main.replace(old, new)
+
+    marker = '                Text("کد در Android Keystore با AES/GCM رمزنگاری می‌شود و به‌صورت متن ساده ذخیره نمی‌شود.", color = TextMuted, fontSize = 10.sp)\n'
+    main = replace_once(main, marker, marker + """                Text("کد دسترسی را فقط برای API مورداعتماد خود وارد کنید؛ کد به دامنهٔ API تنظیم‌شده ارسال می‌شود.", color = Warn, fontSize = 10.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    TextButton(onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dumanboy/BULLX-ULTIMATE/blob/main/legal/PRIVACY-POLICY.md")))
+                    }) { Text("حریم خصوصی") }
+                    TextButton(onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dumanboy/BULLX-ULTIMATE/blob/main/legal/TERMS-OF-USE.md")))
+                    }) { Text("شرایط استفاده") }
+                }
+""", "Settings privacy links")
+
+    settings_start = main.find("private fun SettingsScreen(")
+    settings_body = main.find(") {\n    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {", settings_start)
+    if settings_start < 0 or settings_body < 0:
+        raise SystemExit("SettingsScreen body marker missing")
+    main = main[:settings_body] + main[settings_body:].replace(
+        ") {\n    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {",
+        ") {\n    val context = LocalContext.current\n    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {",
+        1,
+    )
+    if "import androidx.compose.ui.platform.LocalContext" not in main:
+        main = main.replace(
+            "import androidx.compose.ui.Alignment",
+            "import androidx.compose.ui.Alignment\nimport androidx.compose.ui.platform.LocalContext",
+            1,
+        )
+    main_file.write_text(main)
+
+    readme_file = ROOT / "README-FA.md"
+    readme = readme_file.read_text()
+    readme = readme.replace("نسخه 2.0.0", "نسخه 2.1.0")
+    readme = readme.replace("Gradle 9.9.4", "Gradle 9.8.1")
+    readme = readme.replace("Android Gradle Plugin 9.6.0", "Android Gradle Plugin 9.4.1")
+    readme = readme.replace(
+        "در GitHub به **Actions → Build Flash Loan Android APK** بروید و Artifact نسخه 2.0.0 را دریافت کنید.",
+        "در GitHub به **Actions → Prepare Flash Loan multi-store release** بروید. در صورت تنظیم کلید انتشار، Artifact شامل APK امضاشده برای بازار/مایکت و AAB امضاشده برای گوگل‌پلی خواهد بود.",
+    )
+    if "BULLX_ANDROID_SIGNING_BUNDLE" not in readme:
+        readme += "\n\nکلید انتشار باید در GitHub Actions Secret با نام `BULLX_ANDROID_SIGNING_BUNDLE` تنظیم شود. هیچ‌گاه فایل keystore یا رمز آن را داخل مخزن قرار ندهید.\n"
+    readme_file.write_text(readme)
+
+
+def prepare_signing() -> bool:
+    bundle_json = os.environ.get("SIGNING_BUNDLE", "").strip()
+    if not bundle_json:
+        return False
+    import json
+    bundle = json.loads(bundle_json)
+    required = ("keystoreBase64", "storePassword", "keyAlias", "keyPassword")
+    missing = [key for key in required if not bundle.get(key)]
+    if missing:
+        raise SystemExit("Signing bundle is missing fields: " + ", ".join(missing))
+    raw = base64.b64decode(bundle["keystoreBase64"], validate=True)
+    if len(raw) < 1024:
+        raise SystemExit("Decoded keystore is unexpectedly small")
+    path = Path(os.environ["RUNNER_TEMP"]) / "flash-loan-upload-key.jks"
+    path.write_bytes(raw)
+    os.chmod(path, 0o600)
+    env_values = {
+        "BULLX_KEYSTORE_FILE": str(path),
+        "BULLX_KEYSTORE_PASSWORD": bundle["storePassword"],
+        "BULLX_KEY_ALIAS": bundle["keyAlias"],
+        "BULLX_KEY_PASSWORD": bundle["keyPassword"],
+    }
+    with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
+        for key, value in env_values.items():
+            handle.write(f"{key}={value}\n")
+    return True
+
+
+if __name__ == "__main__":
+    prepare_source()
+    configured = prepare_signing()
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+        handle.write(f"configured={'true' if configured else 'false'}\n")
+    print("SOURCE_PREPARED")
+    print("RELEASE_SIGNING_CONFIGURED=" + str(configured).lower())
