@@ -70,3 +70,7 @@ The Play candidate is prepared as a consumption-only client: it accepts an acces
 - [ ] Add final localized screenshots and store artwork captured from the release build.
 - [ ] Test install, update and uninstall on clean Android 8–17 devices and on devices with Play Protect enabled.
 - [ ] Verify release APK certificate and AAB upload signature fingerprints; archive the keystore securely and maintain tested backups.
+
+### Signing-secret validation
+
+After replacing `BULLX_ANDROID_SIGNING_BUNDLE`, run **Prepare Flash Loan multi-store release** from Actions. A valid configuration must report signing configured, pass `keytool -list` for the expected alias, build the release APK/AAB, and pass APK/AAB signature verification. Confirm the signing certificate SHA-256 fingerprint matches the archived release certificate. Never print or upload the bundle, passwords, or keystore contents in logs or artifacts.
