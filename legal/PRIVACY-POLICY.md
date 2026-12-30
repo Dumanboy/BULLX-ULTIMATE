@@ -16,6 +16,8 @@ Do not publish this policy until the fields above are completed and the legal pu
 
 ## 2. Information the app processes
 
+**Distribution difference:** the Google Play edition is read-only and disables WalletConnect initialization, wallet deep links and transaction requests. The alternative-store edition may establish an optional external-wallet session and process public wallet address/session metadata and transaction request details as described below. The Data safety declaration for each store must match the specific binary submitted.
+
 Flash Loan is a multi-chain DeFi market-analysis and transaction-interface app. Depending on which features a user chooses, it may process:
 
 - **Access code:** an app access code entered by the user. The Android app stores it locally using AES/GCM encryption with a key held by Android Keystore. When a protected service is used, the code is transmitted over HTTPS in the `x-bullx-access-code` request header to the API host configured in the app.
