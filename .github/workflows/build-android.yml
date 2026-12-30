@@ -193,8 +193,8 @@ jobs:
 
           '''
           main = main[:home_start] + home + main[home_end:]
-          finance_marker = "        item {\n            SectionTitle(\"وام آنی · Flash Loan Desk\", \"فهرست ظرفیت قابل مشاهده به تفکیک ارائه‌دهنده و شبکه؛ نه سقف وام عادی یا TVL.\")\n        }\n"
-          finance_notice = finance_marker + "        item {\n            InfoBanner(\"موتور چندارائه‌دهندهٔ فلش‌لون Flash Loan در این نسخه به‌صورت ماژول قراردادی و API آماده‌سازی شده است: Aave V3، EIP-3156، Morpho Blue و Balancer V2. این اتصال‌ها هنوز روی شبکه deploy و fork-test نشده‌اند؛ بنابراین این APK فقط دادهٔ خواندنی را نشان می‌دهد و معاملهٔ فلش‌لون واقعی اجرا نمی‌کند.\", Warn)\n        }\n"
+          finance_marker = "        item {\n            SectionTitle(\"Finance · Flash Loan Desk\", \"فهرست ظرفیت قابل مشاهده به تفکیک ارائه‌دهنده و شبکه؛ نه سقف وام عادی یا TVL.\")\n        }\n"
+          finance_notice = finance_marker.replace("SectionTitle(\"Finance · Flash Loan Desk\"", "SectionTitle(\"وام آنی · Flash Loan Desk\"") + "        item {\n            InfoBanner(\"موتور چندارائه‌دهندهٔ فلش‌لون Flash Loan در این نسخه به‌صورت ماژول قراردادی و API آماده‌سازی شده است: Aave V3، EIP-3156، Morpho Blue و Balancer V2. این اتصال‌ها هنوز روی شبکه deploy و fork-test نشده‌اند؛ بنابراین این APK فقط دادهٔ خواندنی را نشان می‌دهد و معاملهٔ فلش‌لون واقعی اجرا نمی‌کند.\", Warn)\n        }\n"
           if finance_marker not in main:
               raise SystemExit("Finance screen marker missing; refusing to build without the flash-loan status disclosure")
           if "معاملهٔ فلش‌لون واقعی اجرا نمی‌کند" not in main:
