@@ -83,17 +83,18 @@ jobs:
           main = main.replace(save_marker, purchase_button + save_marker, 1)
 
           palette = {
-              "private val Night = Color(0xFF07111E)": "private val Night = Color(0xFF050B16)",
-              "private val Panel = Color(0xFF101F30)": "private val Panel = Color(0xFF0D1A2B)",
-              "private val PanelRaised = Color(0xFF15283B)": "private val PanelRaised = Color(0xFF14263B)",
-              "private val Mint = Color(0xFF45E2CF)": "private val Mint = Color(0xFF55F0D2)",
+              "private val Night = Color(0xFF07111E)": "private val Night = Color(0xFF071321)",
+              "private val Panel = Color(0xFF101F30)": "private val Panel = Color(0xFF0D1D2E)",
+              "private val PanelRaised = Color(0xFF15283B)": "private val PanelRaised = Color(0xFF142B40)",
+              "private val Mint = Color(0xFF45E2CF)": "private val Mint = Color(0xFF31E8DE)",
               "private val TextMain = Color(0xFFE9F2F8)": "private val TextMain = Color(0xFFF1F7FF)",
-              "private val TextMuted = Color(0xFF91A6B8)": "private val TextMuted = Color(0xFF8FA7C0)",
+              "private val TextMuted = Color(0xFF91A6B8)": "private val TextMuted = Color(0xFF8FAFC2)",
           }
           for old, new in palette.items():
               if old not in main:
                   raise SystemExit("Theme token missing: " + old)
               main = main.replace(old, new, 1)
+          main = main.replace("android.graphics.Color.rgb(7, 17, 30)", "android.graphics.Color.rgb(7, 19, 33)")
 
           home_start = main.index("@Composable\nprivate fun HomeScreen(")
           home_end = main.index("@Composable\nprivate fun NetworksScreen(", home_start)
