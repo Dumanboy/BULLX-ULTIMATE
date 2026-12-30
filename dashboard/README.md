@@ -1,8 +1,8 @@
-# BULLX Night Terminal — Web Console
+# Flash Loan — Atomic Liquidity Web Console
 
-A Persian-first, responsive multi-chain market-analysis console built with **TanStack Start**, **React 19**, Tailwind CSS and Base44.
+A Persian-first, responsive multi-chain DeFi and flash-liquidity console built with **TanStack Start**, **React 19**, Tailwind CSS and Base44.
 
-The interface uses the BULLX Night Terminal design system: midnight navy surfaces, a subtle technical grid, phosphor-lime and cyan accents, monospaced market data, sharp panel edges, and a compact terminal status/navigation layer shared by every console screen.
+The interface uses the Flash Loan visual system: midnight navy surfaces, a subtle technical grid, phosphor-lime and cyan accents, monospaced market data, sharp panel edges, and a compact terminal status/navigation layer shared by every console screen.
 
 ## Screens
 
@@ -32,7 +32,7 @@ The generated TanStack route tree and Wrangler build output are intentionally no
 
 ## MEV, NVIDIA NIM and blockchain integrations
 
-See [the integration architecture and upstream audit](docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md). The design keeps Base44 as the control plane, the MEV/Flashbots worker as a separate persistent Node service, the existing BULLX multi-provider flash-loan module as the execution layer, and NVIDIA NIM as an optional analysis-only model endpoint. No NVIDIA ChatGPT plugin was available in plugin discovery; NIM requires its own endpoint and server-side API credential.
+See [the integration architecture and upstream audit](docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md). The design keeps Base44 as the control plane, the MEV/Flashbots worker as a separate persistent Node service, the existing Flash Loan multi-provider engine as the execution layer, and NVIDIA NIM as an optional analysis-only model endpoint. No NVIDIA ChatGPT plugin was available in plugin discovery; NIM requires its own endpoint and server-side API credential.
 
 ## Execution status and safety
 
