@@ -16,7 +16,7 @@ export const Route = createRootRoute({
         name: "description",
         content: "کنسول Flash Loan برای پایش نقدینگی چندزنجیره‌ای، بررسی ظرفیت ارائه‌دهندگان و تحلیل بازده خالص در حالت مشاهده و Paper Mode.",
       },
-      { name: "theme-color", content: "#080d13" },
+      { name: "theme-color", content: "#071321" },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
@@ -37,7 +37,7 @@ function RootComponent() {
 
 function RootDocument({ children }) {
   return (
-    <html lang="fa" dir="rtl" data-theme="night-terminal">
+    <html lang="fa" dir="rtl" data-theme="flash-loan">
       <head>
         <HeadContent />
       </head>
