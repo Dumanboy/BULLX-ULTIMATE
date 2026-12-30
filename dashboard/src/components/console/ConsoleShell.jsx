@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
+import FlashLoanLogo from "@/components/FlashLoanLogo";
 
 const NAV = [
   { to: "/", label: "نمای کلی", code: "00" },
   { to: "/scanner", label: "اسکنر", code: "01" },
   { to: "/bot", label: "شکارچی", code: "02" },
-  { to: "/finance", label: "مالی و پرووایدرها", code: "03" },
+  { to: "/finance", label: "وام آنی", code: "03" },
   { to: "/journal", label: "ژورنال", code: "04" },
   { to: "/guardrails", label: "امنیت", code: "05" },
 ];
@@ -12,10 +13,10 @@ const NAV = [
 function Brand() {
   return (
     <Link to="/" dir="ltr" className="flex shrink-0 items-center gap-3 no-underline">
-      <span className="terminal-brand-mark" aria-hidden="true">B</span>
+      <FlashLoanLogo className="size-9 shrink-0" />
       <span className="flex flex-col leading-none">
-        <span className="num text-[15px] font-bold tracking-[0.28em] text-foreground">BULLX</span>
-        <span className="num mt-1.5 text-[8px] tracking-[0.32em] text-muted-foreground">ULTIMATE / TERMINAL</span>
+        <span className="num text-[15px] font-bold tracking-[0.28em] text-foreground">FLASH LOAN</span>
+        <span className="num mt-1.5 text-[8px] tracking-[0.32em] text-muted-foreground">ATOMIC LIQUIDITY / DEFI</span>
       </span>
     </Link>
   );
@@ -71,14 +72,14 @@ export default function ConsoleShell({ children }) {
           <span>NETWORK <strong>// MULTI-CHAIN</strong></span>
           <span>MODE <strong>// PAPER ONLY</strong></span>
           <span>EXECUTION <strong>// LOCKED</strong></span>
-          <span className="hidden sm:inline">CONSOLE <strong>// V9.1</strong></span>
+          <span className="hidden sm:inline">CONSOLE <strong>// V2.0</strong></span>
         </div>
 
         <main className="terminal-main">{children}</main>
 
         <footer className="terminal-footer">
           <span>
-            BULLX / وضعیت فعلی Paper Mode است؛ هیچ کلید خصوصی یا تراکنش زنده‌ای از این رابط امضا و ارسال نمی‌شود.
+            FLASH LOAN / وضعیت فعلی Paper Mode است؛ هیچ کلید خصوصی یا تراکنش زنده‌ای از این رابط امضا و ارسال نمی‌شود.
             اسپرد خام به‌تنهایی سود تحقق‌یافته نیست.
           </span>
           <span className="num shrink-0">END OF SESSION // 09.1</span>
