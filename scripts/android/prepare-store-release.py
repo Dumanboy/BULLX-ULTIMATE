@@ -26,6 +26,20 @@ def prepare_source() -> None:
     gradle = gradle.replace('versionName = "2.0.0"', 'versionName = "2.1.0"', 1)
     if "targetSdk = 36" not in gradle:
         raise SystemExit("targetSdk must remain API 36 or newer")
+    flavors = """    flavorDimensions += "distribution"
+    productFlavors {
+        create("googlePlay") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ENABLE_WALLET_TRADING", "false")
+        }
+        create("alternativeStores") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ENABLE_WALLET_TRADING", "true")
+        }
+    }
+
+"""
+    gradle = replace_once(gradle, "    signingConfigs {\\n", flavors + "    signingConfigs {\\n", "store distribution flavors")
     gradle_file.write_text(gradle)
 
     manifest_file = ROOT / "app/src/main/AndroidManifest.xml"
@@ -90,6 +104,12 @@ def prepare_source() -> None:
     app_file = ROOT / "app/src/main/java/io/bullx/console/BullxApplication.kt"
     app_code = app_file.read_text()
     app_code = replace_once(app_code, 'name = "BULLX Ultimate"', 'name = "Flash Loan"', "Reown app name")
+    app_code = replace_once(
+        app_code,
+        "        WalletRuntime.isInitialized.value = false\\n        val projectId = BuildConfig.REOWN_PROJECT_ID.trim()",
+        "        WalletRuntime.isInitialized.value = false\\n        if (!BuildConfig.ENABLE_WALLET_TRADING) return\\n        val projectId = BuildConfig.REOWN_PROJECT_ID.trim()",
+        "wallet SDK variant gate",
+    )
     app_code = app_code.replace(
         'description = "Multi-chain DEX execution console"',
         'description = "Multi-chain DeFi market insights and optional external-wallet transactions"',
@@ -107,6 +127,115 @@ def prepare_source() -> None:
 
     main_file = ROOT / "app/src/main/java/io/bullx/console/MainActivity.kt"
     main = main_file.read_text()
+
+    # Build policy-specific editions: Google Play gets a read-only client, while
+    # alternative Android stores retain the externally approved wallet workflow.
+    main = replace_once(
+        main,
+        "                    listOf(Page.HOME, Page.FINANCE, Page.LIVE, Page.SCAN, Page.AI, Page.SETTINGS).forEach { item ->",
+        """                    buildList {
+                        add(Page.HOME)
+                        add(Page.FINANCE)
+                        if (BuildConfig.ENABLE_WALLET_TRADING) add(Page.LIVE)
+                        add(Page.SCAN)
+                        add(Page.AI)
+                        add(Page.SETTINGS)
+                    }.forEach { item ->""",
+        "navigation list",
+    )
+    main = replace_once(
+        main,
+        "                        onOpenWebsite = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                        },\\n                        onGo = { page = it }",
+        "                        onOpenWebsite = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                        },\\n                        showExternalWebsite = BuildConfig.ENABLE_WALLET_TRADING,\\n                        onGo = { page = it }",
+        "home website shortcut gate",
+    )
+    main = replace_once(
+        main,
+        "                        onOpenWebsite = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                        }\\n                    )",
+        "                        onOpenWebsite = {\\n                            if (BuildConfig.ENABLE_WALLET_TRADING) {\\n                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                            }\\n                        },\\n                        showWebsiteLink = BuildConfig.ENABLE_WALLET_TRADING\\n                    )",
+        "settings website link gate",
+    )
+    main = main.replace(
+        'Text("LIVE", color = Mint, fontWeight = FontWeight.Black, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))',
+        'Text(if (BuildConfig.ENABLE_WALLET_TRADING) "LIVE" else "READ ONLY", color = Mint, fontWeight = FontWeight.Black, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))',
+        1,
+    )
+    main = main.replace(
+        'CapabilityRow("WalletConnect", "فقط با تنظیم Reown", Warn)',
+        'CapabilityRow("WalletConnect", if (BuildConfig.ENABLE_WALLET_TRADING) "با تنظیم Reown" else "در نسخه Google Play غیرفعال", if (BuildConfig.ENABLE_WALLET_TRADING) Warn else TextMuted)',
+        1,
+    )
+    main = main.replace(
+        "Page.LIVE -> if (WalletRuntime.isInitialized.value)",
+        "Page.LIVE -> if (BuildConfig.ENABLE_WALLET_TRADING && WalletRuntime.isInitialized.value)",
+        1,
+    )
+    main = main.replace(
+        'SectionTitle("اتصال کیف پول در دسترس نیست", "بخش‌های اصلی برنامه بدون WalletConnect فعال می‌مانند.")',
+        'SectionTitle("نسخهٔ فقط‌خواندنی", "اتصال کیف پول و درخواست تراکنش در این نسخه غیرفعال است.")',
+        1,
+    )
+    main = main.replace(
+        'InfoBanner("برای اتصال کیف پول، Secret معتبر REOWN_PROJECT_ID لازم است. نبود این مقدار نباید باعث بسته‌شدن برنامه شود.", Warn)',
+        'InfoBanner("نسخه Google Play فقط ابزارهای تحلیل و داده‌های خواندنی را ارائه می‌کند؛ اتصال کیف پول و ارسال درخواست امضا در این نسخه فعال نیست.", Warn)',
+        1,
+    )
+
+    home_sig = """    onRefresh: () -> Unit,
+    onOpenWebsite: () -> Unit,
+    onGo: (Page) -> Unit"""
+    main = replace_once(
+        main,
+        home_sig,
+        """    onRefresh: () -> Unit,
+    onOpenWebsite: () -> Unit,
+    showExternalWebsite: Boolean,
+    onGo: (Page) -> Unit""",
+        "HomeScreen signature",
+    )
+    quick_link = '''        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickAction("گزارش‌ها", if (report != null) "\\u0024{report.opportunityCount} مسیر" else "ورود گزارش JSON", Icons.Filled.UploadFile, Modifier.weight(1f)) { onGo(Page.REPORTS) }
+                QuickAction("Markets + DEX", "بازار و توکن‌ها", Icons.Filled.Language, Modifier.weight(1f), onOpenWebsite)
+            }
+        }
+'''
+    quick_link_new = '''        item {
+            if (showExternalWebsite) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QuickAction("گزارش‌ها", if (report != null) "\\u0024{report.opportunityCount} مسیر" else "ورود گزارش JSON", Icons.Filled.UploadFile, Modifier.weight(1f)) { onGo(Page.REPORTS) }
+                    QuickAction("Markets + DEX", "بازار و توکن‌ها", Icons.Filled.Language, Modifier.weight(1f), onOpenWebsite)
+                }
+            } else {
+                QuickAction("گزارش‌ها", if (report != null) "\\u0024{report.opportunityCount} مسیر" else "ورود گزارش JSON", Icons.Filled.UploadFile, Modifier.fillMaxWidth()) { onGo(Page.REPORTS) }
+            }
+        }
+'''
+    main = replace_once(main, quick_link, quick_link_new, "HomeScreen external website tile")
+    settings_sig = """    onClearCode: () -> Unit,
+    onOpenWebsite: () -> Unit
+) {"""
+    main = replace_once(
+        main,
+        settings_sig,
+        """    onClearCode: () -> Unit,
+    onOpenWebsite: () -> Unit,
+    showWebsiteLink: Boolean
+) {""",
+        "SettingsScreen signature",
+    )
+    website_button = '''                TextButton(onClick = onOpenWebsite, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Icon(Icons.Filled.Language, contentDescription = null)
+                    Spacer(Modifier.width(5.dp))
+                    Text("باز کردن وب‌سایت")
+                }
+'''
+    main = replace_once(
+        main,
+        website_button,
+        "                if (showWebsiteLink) {\\n" + website_button + "                }\\n",
+        "SettingsScreen website button",
+    )
     for old, new in (
         ("دریافت دادهٔ Finance ابتدا", "دریافت دادهٔ وام آنی ابتدا"),
         ("دریافت دادهٔ Finance ناموفق بود", "دریافت دادهٔ وام آنی ناموفق بود"),
