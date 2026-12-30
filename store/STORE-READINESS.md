@@ -28,7 +28,10 @@ The 2.1.0 workflow builds a signed APK and AAB only when the GitHub Actions secr
 
 For Google Play, decide whether to provide the same app-signing key used for the APK stores or accept a Google-managed app-signing key. If Google signs Play installs with a different certificate, an APK installed from another store generally cannot update that Play installation in place. Keep the package ID and signing strategy consistent before the first production rollout.
 
-## Google Play requirements
+## Google Play payment model
+
+The Play candidate is prepared as a consumption-only client: it accepts an access code that the user already has, but does not sell a license, link to an external checkout, or expose the previous USDT purchase button inside the app. Do not add an external payment CTA to the Play build. If the publisher later wants to sell digital access inside the Play app, implement Google Play Billing or enroll in an applicable alternative-billing / external-offers program and update the app, backend purchase verification, store declarations and legal terms. The Bazaar/Myket and Play store variants may differ only where each store's current policies expressly allow it.
+
 
 - Upload the signed AAB; new Play apps use Android App Bundles and Play App Signing.
 - Verify the Play Console package registration and developer identity status.
