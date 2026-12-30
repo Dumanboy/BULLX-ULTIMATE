@@ -1,10 +1,13 @@
 name: Purge public Android source distributions
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/purge-public-source-artifacts.yml'
+  workflow_run:
+    workflows:
+      - Prepare Flash Loan multi-store release
+    types:
+      - completed
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       confirm:
@@ -18,7 +21,7 @@ permissions:
 
 jobs:
   purge:
-    if: github.event_name == 'push' || inputs.confirm == 'PURGE_ANDROID_SOURCES'
+    if: (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && inputs.confirm == 'PURGE_ANDROID_SOURCES')
     runs-on: ubuntu-latest
     steps:
       - name: Remove source archives from Releases and source-bearing Actions artifacts
@@ -58,7 +61,11 @@ jobs:
               for release in releases:
                   for asset in release.get("assets", []):
                       name = asset.get("name", "").lower()
-                      if "source" in name:
+                      keep_internal_build_input = (
+                          release.get("tag_name") == "v2.0.0"
+                          and asset.get("name") == "Flash-Loan-Android-Source-v2.0.0.zip"
+                      )
+                      if "source" in name and not keep_internal_build_input:
                           api("DELETE", f"/repos/{repo}/releases/assets/{asset['id']}")
                           release_assets_deleted += 1
                           print(f"Deleted source release asset id={asset['id']} tag={release.get('tag_name')}")
