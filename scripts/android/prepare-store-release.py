@@ -176,8 +176,23 @@ def prepare_source() -> None:
     )
     main = replace_once(
         main,
-        "                        onOpenWebsite = {\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\n                        }\n                    )",
-        "                        onOpenWebsite = {\n                            if (BuildConfig.ENABLE_WALLET_TRADING) {\n                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\n                            }\n                        },\n                        showWebsiteLink = BuildConfig.ENABLE_WALLET_TRADING\n                    )",
+        """                        onOpenWebsite = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
+                        },
+              onOpenPurchase = {
+                  runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.removeSuffix("/") + "/buy"))) }
+              }
+                    )""",
+        """                        onOpenWebsite = {
+                            if (BuildConfig.ENABLE_WALLET_TRADING) {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
+                            }
+                        },
+                        showWebsiteLink = BuildConfig.ENABLE_WALLET_TRADING,
+              onOpenPurchase = {
+                  runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.removeSuffix("/") + "/buy"))) }
+              }
+                    )""",
         "settings website link gate",
     )
     main = main.replace(
@@ -238,14 +253,16 @@ def prepare_source() -> None:
 '''
     main = replace_once(main, quick_link, quick_link_new, "HomeScreen external website tile")
     settings_sig = """    onClearCode: () -> Unit,
-    onOpenWebsite: () -> Unit
+    onOpenWebsite: () -> Unit,
+    onOpenPurchase: () -> Unit
 ) {"""
     main = replace_once(
         main,
         settings_sig,
         """    onClearCode: () -> Unit,
     onOpenWebsite: () -> Unit,
-    showWebsiteLink: Boolean
+    showWebsiteLink: Boolean,
+    onOpenPurchase: () -> Unit
 ) {""",
         "SettingsScreen signature",
     )
@@ -282,8 +299,8 @@ def prepare_source() -> None:
     if purchase_call_count != 1:
         raise SystemExit("External license-purchase callback was not found or was ambiguous")
     main = main.replace(
-        "    onOpenWebsite: () -> Unit,\n    onOpenPurchase: () -> Unit",
-        "    onOpenWebsite: () -> Unit",
+        "    showWebsiteLink: Boolean,\n    onOpenPurchase: () -> Unit",
+        "    showWebsiteLink: Boolean",
         1,
     )
     main, purchase_button_count = re.subn(
