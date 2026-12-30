@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - '.github/workflows/prepare-store-release.yml'
+      - 'scripts/android/prepare-store-release.py'
       - 'legal/**'
       - 'store/**'
 
@@ -15,13 +16,11 @@ jobs:
   build:
     name: Audit and prepare Android 2.1.0 store packages
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
     steps:
       - name: Checkout release metadata
         uses: actions/checkout@v4
 
-      - name: Download the last permanent Android source release
+      - name: Download permanent Android 2.0.0 source snapshot
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -35,160 +34,15 @@ jobs:
           unzip -q "$RUNNER_TEMP/android-source/Flash-Loan-Android-Source-v2.0.0.zip" -d project/android
           test -s project/android/app/src/main/AndroidManifest.xml
           test -s project/android/app/build.gradle.kts
-          test -s project/android/app/src/main/java/io/bullx/console/MainActivity.kt
 
-      - name: Apply store-ready identity, privacy links and version
+      - name: Prepare source, audit manifest and load optional release signing key
+        id: prepare
+        env:
+          SIGNING_BUNDLE: ${{ secrets.BULLX_ANDROID_SIGNING_BUNDLE }}
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-
-          root = Path("project/android")
-          gradle_file = root / "app/build.gradle.kts"
-          gradle = gradle_file.read_text()
-          if 'versionName = "2.0.0"' not in gradle or "versionCode = 23" not in gradle:
-              raise SystemExit("Unexpected Android source baseline; expected 2.0.0 / versionCode 23")
-          gradle = gradle.replace("versionCode = 23", "versionCode = 24", 1)
-          gradle = gradle.replace('versionName = "2.0.0"', 'versionName = "2.1.0"', 1)
-          if "targetSdk = 36" not in gradle:
-              raise SystemExit("The Android target SDK must remain API 36 or newer")
-          gradle_file.write_text(gradle)
-
-          # Keep the existing applicationId and WalletConnect deep-link scheme.
-          manifest_file = root / "app/src/main/AndroidManifest.xml"
-          manifest_text = manifest_file.read_text()
-          manifest_text = manifest_text.replace('android:icon="@drawable/bullx_icon"', 'android:icon="@mipmap/ic_launcher"')
-          manifest_text = manifest_text.replace('android:roundIcon="@drawable/bullx_icon"', 'android:roundIcon="@mipmap/ic_launcher_round"')
-          manifest_text = manifest_text.replace('@style/Theme.Bullx', '@style/Theme.FlashLoan')
-          manifest_file.write_text(manifest_text)
-
-          # Validate the source manifest before building.
-          android_ns = "{http://schemas.android.com/apk/res/android}"
-          manifest_xml = ET.parse(manifest_file).getroot()
-          app = manifest_xml.find("application")
-          if app is None:
-              raise SystemExit("Android application node is missing")
-          if app.get(android_ns + "allowBackup") != "false":
-              raise SystemExit("allowBackup must remain false")
-          if app.get(android_ns + "usesCleartextTraffic") != "false":
-              raise SystemExit("cleartext traffic must remain disabled")
-          permissions = {
-              p.get(android_ns + "name")
-              for p in manifest_xml.findall("uses-permission")
-          }
-          allowed = {
-              "android.permission.INTERNET",
-              "android.permission.ACCESS_NETWORK_STATE",
-          }
-          if permissions != allowed:
-              raise SystemExit("Unexpected Android permissions: " + repr(sorted(permissions)))
-
-          style_file = root / "app/src/main/res/values/styles.xml"
-          styles = style_file.read_text().replace('name="Theme.Bullx"', 'name="Theme.FlashLoan"')
-          style_file.write_text(styles)
-
-          # Adaptive launcher artwork: transparent foreground, separate midnight background.
-          res = root / "app/src/main/res"
-          foreground = '''<vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#00000000" android:strokeColor="#159BDA"
-                  android:strokeWidth="6" android:strokeLineCap="round"
-                  android:pathData="M16,42 C20,20 39,18 55,30 L91,58 C104,68 93,89 77,84 C72,82 67,78 62,74 L20,44 C11,37 12,28 20,22 C28,16 40,18 55,30" />
-              <path android:fillColor="#00000000" android:strokeColor="#31E8DE"
-                  android:strokeWidth="5" android:strokeLineCap="round"
-                  android:pathData="M92,42 C88,20 69,18 53,30 L17,58 C4,68 15,89 31,84 C36,82 41,78 46,74 L88,44 C97,37 96,28 88,22 C80,16 68,18 53,30" />
-              <path android:fillColor="#BFFF4C" android:pathData="M59,8 L34,54 L52,54 L44,99 L76,44 L57,44 L68,8 Z" />
-          </vector>'''
-          (res / "drawable").mkdir(parents=True, exist_ok=True)
-          (res / "drawable/flash_loan_foreground.xml").write_text(foreground)
-
-          (res / "values/colors.xml").write_text('''<resources>
-              <color name="flash_loan_icon_background">#071321</color>
-          </resources>
-          ''')
-
-          adaptive = '''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/flash_loan_icon_background" />
-              <foreground android:drawable="@drawable/flash_loan_foreground" />
-          </adaptive-icon>
-          '''
-          (res / "mipmap-anydpi-v26").mkdir(parents=True, exist_ok=True)
-          (res / "mipmap-anydpi-v26/ic_launcher.xml").write_text(adaptive)
-          (res / "mipmap-anydpi-v26/ic_launcher_round.xml").write_text(adaptive)
-
-          app_file = root / "app/src/main/java/io/bullx/console/BullxApplication.kt"
-          app_code = app_file.read_text()
-          app_code = app_code.replace('name = "BULLX Ultimate"', 'name = "Flash Loan"')
-          app_code = app_code.replace(
-              'description = "Multi-chain DEX execution console"',
-              'description = "Multi-chain DeFi market insights and optional external-wallet transactions"'
-          )
-          app_code = app_code.replace('Log.w("BULLX",', 'Log.w("Flash Loan",')
-          app_code = app_code.replace('Log.e("BULLX",', 'Log.e("Flash Loan",')
-          app_file.write_text(app_code)
-
-          live_file = root / "app/src/main/java/io/bullx/console/LiveTradingScreen.kt"
-          live = live_file.read_text().replace("BULLX فقط تراکنش را آماده می‌کند", "Flash Loan فقط تراکنش را آماده می‌کند")
-          live_file.write_text(live)
-
-          main_file = root / "app/src/main/java/io/bullx/console/MainActivity.kt"
-          main = main_file.read_text()
-          main = main.replace("دریافت دادهٔ Finance ابتدا", "دریافت دادهٔ وام آنی ابتدا")
-          main = main.replace("دریافت دادهٔ Finance ناموفق بود", "دریافت دادهٔ وام آنی ناموفق بود")
-          main = main.replace("برای استفاده از اسکن و Finance", "برای استفاده از اسکن و وام آنی")
-          main = main.replace("Markets و Finance (Pages)", "Markets و وام آنی (Pages)")
-          main = main.replace("Pages مسیرهای Markets، DEX و Finance را", "Pages مسیرهای Markets، DEX و وام آنی را")
-          marker = '                Text("کد در Android Keystore با AES/GCM رمزنگاری می‌شود و به‌صورت متن ساده ذخیره نمی‌شود.", color = TextMuted, fontSize = 10.sp)\n'
-          if marker not in main:
-              raise SystemExit("Secure access-code disclosure marker missing in SettingsScreen")
-          links = marker + '''                Text("کد دسترسی را فقط برای API مورداعتماد خود وارد کنید؛ کد به دامنهٔ API تنظیم‌شده ارسال می‌شود.", color = Warn, fontSize = 10.sp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    TextButton(onClick = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dumanboy/BULLX-ULTIMATE/blob/main/legal/PRIVACY-POLICY.md")))
-                    }) { Text("حریم خصوصی") }
-                    TextButton(onClick = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dumanboy/BULLX-ULTIMATE/blob/main/legal/TERMS-OF-USE.md")))
-                    }) { Text("شرایط استفاده") }
-                }
-'''
-          main = main.replace(marker, links, 1)
-          settings_sig = 'private fun SettingsScreen(\n'
-          pos = main.find(settings_sig)
-          if pos < 0:
-              raise SystemExit("SettingsScreen not found")
-          body_marker = ') {\n    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {'
-          body_pos = main.find(body_marker, pos)
-          if body_pos < 0:
-              raise SystemExit("SettingsScreen body marker missing")
-          main = main[:body_pos] + main[body_pos:].replace(
-              body_marker,
-              ') {\n    val context = LocalContext.current\n    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {',
-              1
-          )
-          main_file.write_text(main)
-
-          # Store-source readme: match the actual successful CI toolchain and explain the store package.
-          readme_file = root / "README-FA.md"
-          readme = readme_file.read_text()
-          readme = readme.replace("نسخه 2.0.0", "نسخه 2.1.0")
-          readme = readme.replace("versionCode = 20", "versionCode = 24")
-          readme = readme.replace("Gradle 9.9.4", "Gradle 9.8.1")
-          readme = readme.replace("Android Gradle Plugin 9.6.0", "Android Gradle Plugin 9.4.1")
-          readme = readme.replace("Release نسخه `v2.0.0`", "Store candidate نسخه `v2.1.0`")
-          readme = readme.replace(
-              "در GitHub به **Actions → Build Flash Loan Android APK** بروید و Artifact نسخه 2.0.0 را دریافت کنید.",
-              "در GitHub به **Actions → Prepare Flash Loan multi-store release** بروید. در صورت تنظیم کلید انتشار، Artifact شامل APK امضاشده برای بازار/مایکت و AAB امضاشده برای گوگل‌پلی خواهد بود."
-          )
-          if "BULLX_ANDROID_SIGNING_BUNDLE" not in readme:
-              readme += "\n\nکلید انتشار باید در GitHub Actions Secret با نام `BULLX_ANDROID_SIGNING_BUNDLE` تنظیم شود. هیچ‌گاه فایل keystore یا رمز آن را داخل مخزن قرار ندهید.\n"
-          readme_file.write_text(readme)
-          PY
+          python3 scripts/android/prepare-store-release.py
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -209,68 +63,26 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager --install 'platforms;android-37.2' 'build-tools;37.0.0'
 
-      - name: Check release signing secret
-        id: signing
-        env:
-          BUNDLE: ${{ secrets.BULLX_ANDROID_SIGNING_BUNDLE }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -z "${BUNDLE:-}" ]]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "No GitHub Actions release-signing secret is configured." >> "$GITHUB_STEP_SUMMARY"
-            echo "The debug build can be tested, but no store-ready APK/AAB will be published." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          python3 - <<'PY'
-          import base64, json, os
-          from pathlib import Path
-          bundle = json.loads(os.environ["BUNDLE"])
-          required = ("keystoreBase64", "storePassword", "keyAlias", "keyPassword")
-          missing = [key for key in required if not bundle.get(key)]
-          if missing:
-              raise SystemExit("Signing bundle is missing required fields: " + ", ".join(missing))
-          raw = base64.b64decode(bundle["keystoreBase64"], validate=True)
-          if len(raw) < 1024:
-              raise SystemExit("Decoded keystore is unexpectedly small")
-          path = Path(os.environ["RUNNER_TEMP"]) / "flash-loan-upload-key.jks"
-          path.write_bytes(raw)
-          os.chmod(path, 0o600)
-          values = {
-              "BULLX_KEYSTORE_FILE": str(path),
-              "BULLX_KEYSTORE_PASSWORD": bundle["storePassword"],
-              "BULLX_KEY_ALIAS": bundle["keyAlias"],
-              "BULLX_KEY_PASSWORD": bundle["keyPassword"],
-          }
-          with open(os.environ["GITHUB_ENV"], "a") as env:
-              for key, value in values.items():
-                  env.write(f"{key}={value}\n")
-          PY
-          echo "configured=true" >> "$GITHUB_OUTPUT"
-          echo "Release signing material was loaded only into the ephemeral GitHub runner." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Verify keystore and build signed release APK and AAB
-        if: steps.signing.outputs.configured == 'true'
+      - name: Build signed release APK and App Bundle
+        if: steps.prepare.outputs.configured == 'true'
         working-directory: project/android
-        env:
-          KEYSTORE_PASSWORD: ${{ fromJSON(secrets.BULLX_ANDROID_SIGNING_BUNDLE).storePassword }}
-          KEY_ALIAS: ${{ fromJSON(secrets.BULLX_ANDROID_SIGNING_BUNDLE).keyAlias }}
         shell: bash
         run: |
           set -euo pipefail
-          keytool -list -keystore "$BULLX_KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          keytool -list -keystore "$BULLX_KEYSTORE_FILE" -storepass "$BULLX_KEYSTORE_PASSWORD" -alias "$BULLX_KEY_ALIAS" >/dev/null
           gradle --no-daemon clean :app:lintRelease :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease
 
-      - name: Build debug diagnostic only (when no release key is configured)
-        if: steps.signing.outputs.configured != 'true'
+      - name: Build debug diagnostic only (release key not configured)
+        if: steps.prepare.outputs.configured != 'true'
         working-directory: project/android
         shell: bash
         run: |
           set -euo pipefail
           gradle --no-daemon clean :app:lintDebug :app:assembleDebug
+          echo "No store-ready package was created because BULLX_ANDROID_SIGNING_BUNDLE is not configured in GitHub Actions." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Verify store APK and AAB
-        if: steps.signing.outputs.configured == 'true'
+      - name: Verify signed APK and AAB
+        if: steps.prepare.outputs.configured == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -296,7 +108,7 @@ jobs:
           cp "$AAB" dist/store/Flash-Loan-Android-v2.1.0.aab
           sha256sum dist/store/* | tee dist/store/SHA256SUMS.txt
 
-      - name: Package store metadata and source
+      - name: Package legal and store metadata
         if: always()
         shell: bash
         run: |
@@ -307,11 +119,11 @@ jobs:
             (cd project/android && zip -qr "$GITHUB_WORKSPACE/dist/Flash-Loan-Android-v2.1.0-source.zip" .)
           fi
           if [[ -d dist/store ]]; then
-            cp -a dist/store/. dist/store-metadata/ 2>/dev/null || true
+            cp -a dist/store/. dist/store-metadata/
           fi
 
-      - name: Upload signed store packages
-        if: steps.signing.outputs.configured == 'true'
+      - name: Upload signed multi-store packages
+        if: steps.prepare.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Flash-Loan-Android-v2.1.0-Store-Release
@@ -322,8 +134,8 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Upload pre-release audit bundle
-        if: steps.signing.outputs.configured != 'true'
+      - name: Upload audit bundle — signing required
+        if: steps.prepare.outputs.configured != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Flash-Loan-Android-v2.1.0-Signing-Required
