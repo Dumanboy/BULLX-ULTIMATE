@@ -59,7 +59,7 @@ def prepare_source() -> None:
     play_manifest.write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android"
         xmlns:tools="http://schemas.android.com/tools">
         <application>
-            <activity android:name=".MainActivity">
+            <activity android:name=".MainActivity" android:exported="true">
                 <intent-filter tools:node="remove">
                     <action android:name="android.intent.action.VIEW" />
                     <category android:name="android.intent.category.DEFAULT" />
