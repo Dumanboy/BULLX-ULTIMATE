@@ -1,4 +1,4 @@
-name: Build BULLX Android APK
+name: Build Flash Loan Android APK
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify BULLX Android 1.9.3
+    name: Build and verify Flash Loan Android 2.0.0
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -46,6 +46,13 @@ jobs:
           app_dir = Path("project/android/app/src/main/java/io/bullx/console")
           main_file = app_dir / "MainActivity.kt"
           main = main_file.read_text()
+          # Rebrand all user-visible Android copy while preserving the historical
+          # applicationId and bullx:// wallet callback for in-place upgrades.
+          main = main.replace("BULLX", "Flash Loan")
+          main = main.replace('FINANCE("Finance")', 'FINANCE("وام آنی")')
+          main = main.replace('Text("MULTICHAIN EXECUTION · ${BuildConfig.VERSION_NAME}"',
+                              'Text("ATOMIC LIQUIDITY · ${BuildConfig.VERSION_NAME}"')
+          main = main.replace('QuickAction("Finance",', 'QuickAction("وام آنی",')
 
           settings_call = main.index("Page.SETTINGS -> SettingsScreen(")
           match = re.search(r"\n[ \t]*\)\n", main[settings_call:])
@@ -117,7 +124,7 @@ jobs:
                           Column(Modifier.fillMaxWidth().padding(19.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                               Row(verticalAlignment = Alignment.CenterVertically) {
                                   Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                      Text("BULLX  /  QUANT TERMINAL", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                                      Text("FLASH LOAN  /  ATOMIC LIQUIDITY", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
                                       Text("مرکز فرمان چندزنجیره‌ای", color = TextMain, fontSize = 21.sp, fontWeight = FontWeight.Black)
                                       Text("بازار، نقدینگی و اجرای کنترل‌شده در یک محیط", color = TextMuted, fontSize = 10.sp)
                                   }
@@ -146,7 +153,7 @@ jobs:
                       }
                   }
                   if (error != null) item { InfoBanner(error, Warn) }
-                  item { SectionTitle("میز کار", "دسترسی مستقیم به ابزارهای اصلی BULLX") }
+                  item { SectionTitle("میز کار", "دسترسی مستقیم به ابزارهای اصلی Flash Loan") }
                   item {
                       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                           QuickAction("اسکن زنده", "V3 · فقط خواندنی", Icons.Filled.Search, Modifier.weight(1f)) { onGo(Page.SCAN) }
@@ -155,7 +162,7 @@ jobs:
                   }
                   item {
                       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                          QuickAction("Finance Desk", "Aave · Morpho", Icons.Filled.AccountBalance, Modifier.weight(1f)) { onGo(Page.FINANCE) }
+                          QuickAction("وام آنی", "Aave · Morpho", Icons.Filled.AccountBalance, Modifier.weight(1f)) { onGo(Page.FINANCE) }
                           QuickAction("دستیار هوشمند", if (aiReady) "تحلیل و ریسک" else "نیازمند تنظیم", Icons.Filled.AutoAwesome, Modifier.weight(1f)) { onGo(Page.AI) }
                       }
                   }
@@ -172,7 +179,7 @@ jobs:
                               CapabilityRow("EVM · BNB / ETH / Polygon / Arbitrum / Optimism / Base", "Quote scanner", Good)
                               CapabilityRow("Solana", "Jupiter quote-only", Good)
                               CapabilityRow("TRON / TON", "RPC health only", Warn)
-                              CapabilityRow("Finance", "Aave V3 · Morpho Blue", Good)
+                              CapabilityRow("وام آنی", "Aave V3 · Morpho Blue", Good)
                               CapabilityRow("WalletConnect", "فقط با تنظیم Reown", Warn)
                           }
                       }
@@ -185,8 +192,8 @@ jobs:
 
           '''
           main = main[:home_start] + home + main[home_end:]
-          finance_marker = "        item {\n            SectionTitle(\"Finance · Flash Loan Desk\", \"فهرست ظرفیت قابل مشاهده به تفکیک ارائه‌دهنده و شبکه؛ نه سقف وام عادی یا TVL.\")\n        }\n"
-          finance_notice = finance_marker + "        item {\n            InfoBanner(\"موتور چندارائه‌دهندهٔ فلش‌لون BULLX در این نسخه به‌صورت ماژول قراردادی و API آماده‌سازی شده است: Aave V3، EIP-3156، Morpho Blue و Balancer V2. این اتصال‌ها هنوز روی شبکه deploy و fork-test نشده‌اند؛ بنابراین این APK فقط دادهٔ خواندنی را نشان می‌دهد و معاملهٔ فلش‌لون واقعی اجرا نمی‌کند.\", Warn)\n        }\n"
+          finance_marker = "        item {\n            SectionTitle(\"وام آنی · Flash Loan Desk\", \"فهرست ظرفیت قابل مشاهده به تفکیک ارائه‌دهنده و شبکه؛ نه سقف وام عادی یا TVL.\")\n        }\n"
+          finance_notice = finance_marker + "        item {\n            InfoBanner(\"موتور چندارائه‌دهندهٔ فلش‌لون Flash Loan در این نسخه به‌صورت ماژول قراردادی و API آماده‌سازی شده است: Aave V3، EIP-3156، Morpho Blue و Balancer V2. این اتصال‌ها هنوز روی شبکه deploy و fork-test نشده‌اند؛ بنابراین این APK فقط دادهٔ خواندنی را نشان می‌دهد و معاملهٔ فلش‌لون واقعی اجرا نمی‌کند.\", Warn)\n        }\n"
           if finance_marker not in main:
               raise SystemExit("Finance screen marker missing; refusing to build without the flash-loan status disclosure")
           if "معاملهٔ فلش‌لون واقعی اجرا نمی‌کند" not in main:
@@ -223,19 +230,43 @@ jobs:
           settings = settings[:dep_start] + dep_section + settings[dep_end:]
           settings_file.write_text(settings)
 
+          # Android launcher identity and Flash Loan vector mark.
+          manifest_file = Path("project/android/app/src/main/AndroidManifest.xml")
+          manifest = manifest_file.read_text()
+          manifest = manifest.replace('android:label="BULLX Console"', 'android:label="Flash Loan"')
+          manifest_file.write_text(manifest)
+
+          icon_file = Path("project/android/app/src/main/res/drawable/bullx_icon.xml")
+          icon_file.write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#071321" android:pathData="M0,0h108v108h-108z" />
+              <path android:fillColor="#00000000" android:strokeColor="#159BDA"
+                  android:strokeWidth="6" android:strokeLineCap="round"
+                  android:pathData="M16,42 C20,20 39,18 55,30 L91,58 C104,68 93,89 77,84 C72,82 67,78 62,74 L20,44 C11,37 12,28 20,22 C28,16 40,18 55,30" />
+              <path android:fillColor="#00000000" android:strokeColor="#31E8DE"
+                  android:strokeWidth="5" android:strokeLineCap="round"
+                  android:pathData="M92,42 C88,20 69,18 53,30 L17,58 C4,68 15,89 31,84 C36,82 41,78 46,74 L88,44 C97,37 96,28 88,22 C80,16 68,18 53,30" />
+              <path android:fillColor="#BFFF4C" android:pathData="M59,8 L34,54 L52,54 L44,99 L76,44 L57,44 L68,8 Z" />
+          </vector>""")
+
+          styles_file = Path("project/android/app/src/main/res/values/styles.xml")
+          styles = styles_file.read_text().replace("#45E2CF", "#31E8DE").replace("#07111E", "#071321")
+          styles_file.write_text(styles)
+
           gradle_file = Path("project/android/app/build.gradle.kts")
           gradle = gradle_file.read_text()
           if 'versionName = "1.9.1"' not in gradle or "versionCode = 20" not in gradle:
               raise SystemExit("Expected source version 1.9.1 / code 20")
-          gradle = gradle.replace("versionCode = 20", "versionCode = 22", 1)
-          gradle = gradle.replace('versionName = "1.9.1"', 'versionName = "1.9.3"', 1)
+          gradle = gradle.replace("versionCode = 20", "versionCode = 23", 1)
+          gradle = gradle.replace('versionName = "1.9.1"', 'versionName = "2.0.0"', 1)
           gradle_file.write_text(gradle)
           PY
 
       - name: Publish patched Android source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Source-1.9.3
+          name: Flash-Loan-Android-Source-2.0.0
           path: project/android/
           if-no-files-found: error
           retention-days: 7
@@ -273,7 +304,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-Gradle-Diagnostics
+          name: Flash-Loan-Android-Gradle-Diagnostics
           path: |
             ${{ runner.temp }}/gradle-build.log
             project/android/build/reports/problems/problems-report.html
@@ -287,12 +318,12 @@ jobs:
           APK=project/android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='io.bullx.console' versionCode='22' versionName='1.9.3'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='23' versionName='2.0.0'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/BULLX-Android-v1.9.3-universal-debug.apk
+          cp "$APK" dist/Flash-Loan-Android-v2.0.0-universal-debug.apk
 
       - name: Generate SHA-256 checksum
         run: sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
@@ -300,7 +331,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: BULLX-Android-v1.9.3
+          name: Flash-Loan-Android-v2.0.0
           path: dist/*
           if-no-files-found: error
           retention-days: 90
