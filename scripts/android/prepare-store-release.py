@@ -39,7 +39,7 @@ def prepare_source() -> None:
     }
 
 """
-    gradle = replace_once(gradle, "    signingConfigs {\\n", flavors + "    signingConfigs {\\n", "store distribution flavors")
+    gradle = replace_once(gradle, "    signingConfigs {\n", flavors + "    signingConfigs {\n", "store distribution flavors")
     gradle_file.write_text(gradle)
 
     manifest_file = ROOT / "app/src/main/AndroidManifest.xml"
@@ -106,8 +106,8 @@ def prepare_source() -> None:
     app_code = replace_once(app_code, 'name = "BULLX Ultimate"', 'name = "Flash Loan"', "Reown app name")
     app_code = replace_once(
         app_code,
-        "        WalletRuntime.isInitialized.value = false\\n        val projectId = BuildConfig.REOWN_PROJECT_ID.trim()",
-        "        WalletRuntime.isInitialized.value = false\\n        if (!BuildConfig.ENABLE_WALLET_TRADING) return\\n        val projectId = BuildConfig.REOWN_PROJECT_ID.trim()",
+        "        WalletRuntime.isInitialized.value = false\n        val projectId = BuildConfig.REOWN_PROJECT_ID.trim()",
+        "        WalletRuntime.isInitialized.value = false\n        if (!BuildConfig.ENABLE_WALLET_TRADING) return\n        val projectId = BuildConfig.REOWN_PROJECT_ID.trim()",
         "wallet SDK variant gate",
     )
     app_code = app_code.replace(
@@ -145,14 +145,14 @@ def prepare_source() -> None:
     )
     main = replace_once(
         main,
-        "                        onOpenWebsite = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                        },\\n                        onGo = { page = it }",
-        "                        onOpenWebsite = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                        },\\n                        showExternalWebsite = BuildConfig.ENABLE_WALLET_TRADING,\\n                        onGo = { page = it }",
+        "                        onOpenWebsite = {\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\n                        },\n                        onGo = { page = it }",
+        "                        onOpenWebsite = {\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\n                        },\n                        showExternalWebsite = BuildConfig.ENABLE_WALLET_TRADING,\n                        onGo = { page = it }",
         "home website shortcut gate",
     )
     main = replace_once(
         main,
-        "                        onOpenWebsite = {\\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                        }\\n                    )",
-        "                        onOpenWebsite = {\\n                            if (BuildConfig.ENABLE_WALLET_TRADING) {\\n                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\\n                            }\\n                        },\\n                        showWebsiteLink = BuildConfig.ENABLE_WALLET_TRADING\\n                    )",
+        "                        onOpenWebsite = {\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\n                        }\n                    )",
+        "                        onOpenWebsite = {\n                            if (BuildConfig.ENABLE_WALLET_TRADING) {\n                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\n                            }\n                        },\n                        showWebsiteLink = BuildConfig.ENABLE_WALLET_TRADING\n                    )",
         "settings website link gate",
     )
     main = main.replace(
@@ -195,7 +195,7 @@ def prepare_source() -> None:
     )
     quick_link = '''        item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickAction("گزارش‌ها", if (report != null) "\\u0024{report.opportunityCount} مسیر" else "ورود گزارش JSON", Icons.Filled.UploadFile, Modifier.weight(1f)) { onGo(Page.REPORTS) }
+                QuickAction("گزارش‌ها", if (report != null) "${report.opportunityCount} مسیر" else "ورود گزارش JSON", Icons.Filled.UploadFile, Modifier.weight(1f)) { onGo(Page.REPORTS) }
                 QuickAction("Markets + DEX", "بازار و توکن‌ها", Icons.Filled.Language, Modifier.weight(1f), onOpenWebsite)
             }
         }
@@ -203,11 +203,11 @@ def prepare_source() -> None:
     quick_link_new = '''        item {
             if (showExternalWebsite) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QuickAction("گزارش‌ها", if (report != null) "\\u0024{report.opportunityCount} مسیر" else "ورود گزارش JSON", Icons.Filled.UploadFile, Modifier.weight(1f)) { onGo(Page.REPORTS) }
+                    QuickAction("گزارش‌ها", if (report != null) "${report.opportunityCount} مسیر" else "ورود گزارش JSON", Icons.Filled.UploadFile, Modifier.weight(1f)) { onGo(Page.REPORTS) }
                     QuickAction("Markets + DEX", "بازار و توکن‌ها", Icons.Filled.Language, Modifier.weight(1f), onOpenWebsite)
                 }
             } else {
-                QuickAction("گزارش‌ها", if (report != null) "\\u0024{report.opportunityCount} مسیر" else "ورود گزارش JSON", Icons.Filled.UploadFile, Modifier.fillMaxWidth()) { onGo(Page.REPORTS) }
+                QuickAction("گزارش‌ها", if (report != null) "${report.opportunityCount} مسیر" else "ورود گزارش JSON", Icons.Filled.UploadFile, Modifier.fillMaxWidth()) { onGo(Page.REPORTS) }
             }
         }
 '''
@@ -233,7 +233,7 @@ def prepare_source() -> None:
     main = replace_once(
         main,
         website_button,
-        "                if (showWebsiteLink) {\\n" + website_button + "                }\\n",
+        "                if (showWebsiteLink) {\n" + website_button + "                }\n",
         "SettingsScreen website button",
     )
     for old, new in (
