@@ -22,8 +22,38 @@ def prepare_source() -> None:
     gradle = gradle_file.read_text()
     if 'versionName = "2.0.0"' not in gradle or "versionCode = 23" not in gradle:
         raise SystemExit("Unexpected Android source baseline; expected 2.0.0 / versionCode 23")
-    gradle = gradle.replace("versionCode = 23", "versionCode = 24", 1)
-    gradle = gradle.replace('versionName = "2.0.0"', 'versionName = "2.1.0"', 1)
+    gradle = gradle.replace("versionCode = 23", "versionCode = 25", 1)
+    gradle = gradle.replace('versionName = "2.0.0"', 'versionName = "2.1.1"', 1)
+    app_id_marker = '        applicationId = "io.bullx.console"'
+    if app_id_marker not in gradle:
+        raise SystemExit("Android application ID marker missing")
+    gradle = gradle.replace(
+        app_id_marker,
+        '        buildConfigField("String", "EXPECTED_SIGNING_CERT_SHA256", "\\"49ee5a86b1da67aee1846237cc906141870b8245c93d574cded0a34b73abb8ca\\")\n' + app_id_marker,
+        1,
+    )
+    gradle = replace_once(
+        gradle,
+        '''        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }''',
+        '''        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }''',
+        "release bytecode obfuscation and resource shrinking",
+    )
+    (ROOT / "app/proguard-rules.pro").write_text(
+        "# Minimal keep-attributes only; app classes remain eligible for R8 obfuscation and shrinking.\n"
+        "-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod\n"
+        "-renamesourcefileattribute SourceFile\n"
+    )
     if "targetSdk = 36" not in gradle:
         raise SystemExit("targetSdk must remain API 36 or newer")
     flavors = """    flavorDimensions += "distribution"
@@ -122,11 +152,12 @@ def prepare_source() -> None:
     app_file = ROOT / "app/src/main/java/io/bullx/console/BullxApplication.kt"
     app_code = app_file.read_text()
     app_code = replace_once(app_code, 'name = "BULLX Ultimate"', 'name = "Flash Loan"', "Reown app name")
+    app_code = replace_once(app_code, "object WalletRuntime { val isInitialized = mutableStateOf(false) }", "object WalletRuntime { val isInitialized = mutableStateOf(false); val isTrusted = mutableStateOf(false) }", "wallet integrity state")
     app_code = replace_once(
         app_code,
         "        WalletRuntime.isInitialized.value = false\n        val projectId = BuildConfig.REOWN_PROJECT_ID.trim()",
-        "        WalletRuntime.isInitialized.value = false\n        if (!BuildConfig.ENABLE_WALLET_TRADING) return\n        val projectId = BuildConfig.REOWN_PROJECT_ID.trim()",
-        "wallet SDK variant gate",
+        "        WalletRuntime.isInitialized.value = false\n        WalletRuntime.isTrusted.value = AppIntegrity.verify(this)\n        if (!WalletRuntime.isTrusted.value) {\n            Log.e(\"Flash Loan\", \"Signing certificate mismatch; WalletConnect disabled.\")\n            return\n        }\n        if (!BuildConfig.ENABLE_WALLET_TRADING) return\n        val projectId = BuildConfig.REOWN_PROJECT_ID.trim()",
+        "wallet runtime signature verification",
     )
     app_code = app_code.replace(
         'description = "Multi-chain DEX execution console"',
@@ -136,6 +167,44 @@ def prepare_source() -> None:
     app_code = app_code.replace('Log.w("BULLX",', 'Log.w("Flash Loan",')
     app_code = app_code.replace('Log.e("BULLX",', 'Log.e("Flash Loan",')
     app_file.write_text(app_code)
+
+    integrity_file = ROOT / "app/src/main/java/io/bullx/console/AppIntegrity.kt"
+    integrity_file.write_text("""package io.bullx.console
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.pm.Signature
+import android.os.Build
+import java.security.MessageDigest
+
+/** Best-effort signature pinning: deters re-signed/tampered builds, not a hard DRM boundary. */
+internal object AppIntegrity {
+    fun verify(context: Context): Boolean = try {
+        val expected = BuildConfig.EXPECTED_SIGNING_CERT_SHA256.lowercase()
+        if (!expected.matches(Regex("^[a-f0-9]{64}$"))) return false
+        signatures(context).any { signature ->
+            val digest = MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+            val actual = digest.joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+            MessageDigest.isEqual(actual.toByteArray(Charsets.US_ASCII), expected.toByteArray(Charsets.US_ASCII))
+        }
+    } catch (_: Exception) {
+        false
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signatures(context: Context): Array<Signature> {
+        val manager = context.packageManager
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            info.signingInfo?.apkContentsSigners ?: emptyArray()
+        } else {
+            val info = manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+            info.signatures ?: emptyArray()
+        }
+    }
+}
+""")
+
 
     live_file = ROOT / "app/src/main/java/io/bullx/console/LiveTradingScreen.kt"
     live = live_file.read_text().replace(
@@ -149,7 +218,7 @@ def prepare_source() -> None:
     main = replace_once(
         main,
         "        if (!WalletRuntime.isInitialized.value) return",
-        "        if (!BuildConfig.ENABLE_WALLET_TRADING || !WalletRuntime.isInitialized.value) return",
+        "        if (!BuildConfig.ENABLE_WALLET_TRADING || !WalletRuntime.isTrusted.value || !WalletRuntime.isInitialized.value) return",
         "WalletConnect deep-link guard",
     )
 
@@ -207,7 +276,7 @@ def prepare_source() -> None:
     )
     main = main.replace(
         "Page.LIVE -> if (WalletRuntime.isInitialized.value)",
-        "Page.LIVE -> if (BuildConfig.ENABLE_WALLET_TRADING && WalletRuntime.isInitialized.value)",
+        "Page.LIVE -> if (BuildConfig.ENABLE_WALLET_TRADING && WalletRuntime.isTrusted.value && WalletRuntime.isInitialized.value)",
         1,
     )
     main = main.replace(
