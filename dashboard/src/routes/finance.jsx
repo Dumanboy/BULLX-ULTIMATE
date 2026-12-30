@@ -13,7 +13,7 @@ import { fmtPct } from "@/lib/format";
 export const Route = createFileRoute("/finance")({
   head: () => ({
     meta: [
-      { title: "مالی و کنترل اجرا — BULLX" },
+      { title: "وام آنی و کنترل اجرا — Flash Loan" },
       { name: "description", content: "سیاست ریسک سروری، آمادگی واقعی شبکه‌ها، گزارش شبیه‌سازی و محاسبه سود." },
     ],
   }),
