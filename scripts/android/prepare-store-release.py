@@ -179,16 +179,21 @@ import java.security.MessageDigest
 
 /** Best-effort signature pinning: deters re-signed/tampered builds, not a hard DRM boundary. */
 internal object AppIntegrity {
-    fun verify(context: Context): Boolean = try {
-        val expected = BuildConfig.EXPECTED_SIGNING_CERT_SHA256.lowercase()
-        if (!expected.matches(Regex("^[a-f0-9]{64}$"))) return false
-        signatures(context).any { signature ->
-            val digest = MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
-            val actual = digest.joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
-            MessageDigest.isEqual(actual.toByteArray(Charsets.US_ASCII), expected.toByteArray(Charsets.US_ASCII))
+    fun verify(context: Context): Boolean {
+        return try {
+            val expected = BuildConfig.EXPECTED_SIGNING_CERT_SHA256.lowercase()
+            if (!expected.matches(Regex("^[a-f0-9]{64}$"))) {
+                false
+            } else {
+                signatures(context).any { signature ->
+                    val digest = MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                    val actual = digest.joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+                    MessageDigest.isEqual(actual.toByteArray(Charsets.US_ASCII), expected.toByteArray(Charsets.US_ASCII))
+                }
+            }
+        } catch (_: Exception) {
+            false
         }
-    } catch (_: Exception) {
-        false
     }
 
     @Suppress("DEPRECATION")
