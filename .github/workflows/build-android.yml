@@ -262,6 +262,29 @@ jobs:
           gradle = gradle.replace("versionCode = 20", "versionCode = 23", 1)
           gradle = gradle.replace('versionName = "1.9.1"', 'versionName = "2.0.0"', 1)
           gradle_file.write_text(gradle)
+
+          # Keep the Persian source guide aligned with the rebranded app.
+          readme_file = Path("project/android/README-FA.md")
+          readme = readme_file.read_text()
+          readme_replacements = [
+              ("# راهنمای اپلیکیشن اندروید BULLX — نسخه 1.9.0", "# راهنمای اپلیکیشن اندروید Flash Loan — نسخه 2.0.0"),
+              ("اپ بومی Kotlin/Jetpack Compose برای داشبورد چندشبکه‌ای BULLX است. علاوه بر Markets/Finance/Scanner",
+               "اپ بومی Kotlin/Jetpack Compose برای داشبورد چندشبکه‌ای Flash Loan است. علاوه بر Markets/وام آنی/Scanner"),
+              ("فقط بعد از تأیید داخل BULLX", "فقط بعد از تأیید داخل Flash Loan"),
+              ("## امکانات نسخه 1.9.0", "## امکانات نسخه 2.0.0"),
+              ("Markets و DEX Studio در داشبورد وب Pages در دسترس هستند؛ Finance و Live در خود اپ نیز تب مستقل دارند.",
+               "Markets و DEX Studio در داشبورد وب در دسترس هستند؛ وام آنی و Live در خود اپ نیز تب مستقل دارند."),
+              ("**محدودیت مهم:** قرارداد فعلی فقط دو سواپ V3 اتمیک با موجودی توکن از پیش تأمین‌شده اجرا می‌کند. این نسخه Flash Loan callback ندارد. صفحهٔ Android اجرای خودکار بدون تأیید کیف پول انجام نمی‌دهد.",
+               "**محدودیت مهم:** تب وام آنی ظرفیت و داده‌های ارائه‌دهندگان را به‌صورت خواندنی نشان می‌دهد. اجرای واقعی Flash Loan در این APK فعال نیست؛ هیچ تراکنش فلش‌لونی ارسال نمی‌شود."),
+              ("در GitHub به **Actions → Validate BullX and build Android release APK → Run workflow** بروید.",
+               "در GitHub به **Actions → Build Flash Loan Android APK** بروید و Artifact نسخه 2.0.0 را دریافت کنید."),
+              ("Release نسخه `v1.9.0`", "Release نسخه `v2.0.0`"),
+          ]
+          for old_text, new_text in readme_replacements:
+              if old_text not in readme:
+                  raise SystemExit("Android README branding text missing: " + old_text)
+              readme = readme.replace(old_text, new_text, 1)
+          readme_file.write_text(readme)
           PY
 
       - name: Publish patched Android source snapshot
