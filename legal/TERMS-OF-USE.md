@@ -15,6 +15,9 @@ The current Android provider-capacity screen is informational and read-only. It 
 
 ## 2. No custody of wallet keys
 
+The Google Play edition is read-only and disables WalletConnect and transaction requests. The alternative-store edition may expose the external-wallet transaction interface described below; the user must review and approve each request in the external wallet.
+
+
 The app's documented WalletConnect flow uses an external wallet. The app does not ask users to enter a recovery phrase or private key. The external wallet controls key storage, signing and transaction approval. Users must verify the chain, account, destination contract, calldata, fees and token amounts in the wallet before signing.
 
 Never share a private key, seed phrase or wallet password with the app, its AI assistant, support staff or any other person.
