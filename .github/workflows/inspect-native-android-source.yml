@@ -30,6 +30,17 @@ jobs:
           from pathlib import Path
           root=Path(sys.argv[1])
           terms=("github.com","GitHub","github","پشتیبانی","Support","support","Page.LIVE","LIVE")
+          main = root / "app/src/main/java/io/bullx/console/MainActivity.kt"
+          text = main.read_text(encoding="utf-8")
+          start = text.index("Page.LIVE ->")
+          end = text.index("Page.SCAN ->", start)
+          print("LIVE_BRANCH_BEGIN")
+          print(text[start:end])
+          print("LIVE_BRANCH_END")
+          settings_start = text.index("private fun SettingsScreen(")
+          print("SETTINGS_SUPPORT_CONTEXT_BEGIN")
+          print(text[settings_start:settings_start + 6500])
+          print("SETTINGS_SUPPORT_CONTEXT_END")
           for p in root.rglob("*.kt"):
               try: lines=p.read_text(encoding="utf-8").splitlines()
               except Exception: continue
