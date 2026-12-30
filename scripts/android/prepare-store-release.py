@@ -238,11 +238,11 @@ internal object AppIntegrity {
     )
     main = replace_once(
         main,
-        "                            Page.LIVE -> Icons.Filled.Bolt\\n",
+        "                            Page.LIVE -> Icons.Filled.Bolt\n",
         "",
         "Transactions navigation icon",
     )
-    live_route = re.search(r"(?m)^(\\s*)Page\\.LIVE ->.*?(?=^\\1Page\\.|\\Z)", main, flags=re.S)
+    live_route = re.search(r"(?m)^(\s*)Page\.LIVE ->.*?(?=^\1Page\.|\Z)", main, flags=re.S)
     if live_route is None:
         raise SystemExit("Could not locate the full Transactions page route")
     main = main[:live_route.start()] + main[live_route.end():]
