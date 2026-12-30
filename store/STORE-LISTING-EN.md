@@ -12,6 +12,8 @@ Multi-chain DeFi market monitoring, liquidity insights and optional wallet conne
 Flash Loan is a multi-chain DeFi market-analysis and monitoring app. It brings selected EVM network status, DEX scan results and read-only flash-loan provider-capacity information into one interface.
 
 ### Features
+**Google Play edition:** read-only. WalletConnect, external wallet sessions and transaction requests are disabled. The alternative-store APK may retain optional external-wallet transaction requests, subject to each store's rules and local law.
+
 - Multi-chain network and service status.
 - DEX pair scanning and market-spread observations.
 - Read-only capacity information for selected flash-loan providers.
