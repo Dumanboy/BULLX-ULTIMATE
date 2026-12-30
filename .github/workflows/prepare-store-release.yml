@@ -63,14 +63,43 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager --install 'platforms;android-37.2' 'build-tools;37.0.0'
 
-      - name: Build signed release APK and App Bundle
+      - name: Build wallet-enabled APK for alternative stores
         if: steps.prepare.outputs.configured == 'true'
         working-directory: project/android
         shell: bash
         run: |
           set -euo pipefail
           keytool -list -keystore "$BULLX_KEYSTORE_FILE" -storepass "$BULLX_KEYSTORE_PASSWORD" -alias "$BULLX_KEY_ALIAS" >/dev/null
-          gradle --no-daemon clean :app:lintRelease :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease
+          gradle --no-daemon clean :app:lintAlternativeStoresRelease :app:testAlternativeStoresDebugUnitTest :app:assembleAlternativeStoresRelease
+          ALT_APK=app/build/outputs/apk/alternativeStores/release/app-alternativeStores-release.apk
+          test -s "$ALT_APK"
+          ALT_CONFIG="$(find app/build/generated/source/buildConfig -path '*alternativeStores*' -name BuildConfig.java -print -quit)"
+          test -n "$ALT_CONFIG"
+          grep -F 'ENABLE_WALLET_TRADING = true' "$ALT_CONFIG"
+          mkdir -p "$GITHUB_WORKSPACE/dist/store"
+          cp "$ALT_APK" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.0-bazaar-myket-release.apk"
+
+      - name: Build read-only App Bundle for Google Play
+        if: steps.prepare.outputs.configured == 'true'
+        working-directory: project/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon clean :app:lintGooglePlayRelease :app:testGooglePlayDebugUnitTest :app:assembleGooglePlayRelease :app:bundleGooglePlayRelease
+          PLAY_APK=app/build/outputs/apk/googlePlay/release/app-googlePlay-release.apk
+          PLAY_AAB=app/build/outputs/bundle/googlePlayRelease/app-googlePlay-release.aab
+          test -s "$PLAY_APK"
+          test -s "$PLAY_AAB"
+          PLAY_CONFIG="$(find app/build/generated/source/buildConfig -path '*googlePlay*' -name BuildConfig.java -print -quit)"
+          test -n "$PLAY_CONFIG"
+          grep -F 'ENABLE_WALLET_TRADING = false' "$PLAY_CONFIG"
+          PLAY_MANIFEST="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump xmltree "$PLAY_APK" AndroidManifest.xml)"
+          if grep -E 'android.intent.action.VIEW|scheme.*bullx' <<< "$PLAY_MANIFEST"; then
+            echo "Google Play variant must not register the WalletConnect deep link." >&2
+            exit 1
+          fi
+          cp "$PLAY_APK" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.0-google-play-test.apk"
+          cp "$PLAY_AAB" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.0-google-play.aab"
 
       - name: Build debug diagnostic only (release key not configured)
         if: steps.prepare.outputs.configured != 'true'
@@ -78,7 +107,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gradle --no-daemon clean :app:lintDebug :app:assembleDebug
+          gradle --no-daemon clean :app:lintGooglePlayDebug :app:assembleGooglePlayDebug
           echo "No store-ready package was created because BULLX_ANDROID_SIGNING_BUNDLE is not configured in GitHub Actions." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify signed APK and AAB
@@ -86,26 +115,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK=project/android/app/build/outputs/apk/release/app-release.apk
-          AAB=project/android/app/build/outputs/bundle/release/app-release.aab
-          test -s "$APK"
-          test -s "$AAB"
-          BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK")"
+          ALT_APK=dist/store/Flash-Loan-Android-v2.1.0-bazaar-myket-release.apk
+          PLAY_APK=dist/store/Flash-Loan-Android-v2.1.0-google-play-test.apk
+          PLAY_AAB=dist/store/Flash-Loan-Android-v2.1.0-google-play.aab
+          test -s "$ALT_APK"
+          test -s "$PLAY_APK"
+          test -s "$PLAY_AAB"
+          BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$ALT_APK")"
           grep -F "package: name='io.bullx.console' versionCode='24' versionName='2.1.0'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
-          PERMISSIONS="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump permissions "$APK")"
+          PLAY_BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$PLAY_APK")"
+          grep -F "package: name='io.bullx.console' versionCode='24' versionName='2.1.0'" <<< "$PLAY_BADGING"
+          grep -F "targetSdkVersion:'36'" <<< "$PLAY_BADGING"
+          PERMISSIONS="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump permissions "$ALT_APK")"
           grep -F "android.permission.INTERNET" <<< "$PERMISSIONS"
           grep -F "android.permission.ACCESS_NETWORK_STATE" <<< "$PERMISSIONS"
           if grep -E "RECEIVE_SMS|READ_SMS|BIND_ACCESSIBILITY_SERVICE|QUERY_ALL_PACKAGES|READ_CONTACTS|READ_PHONE_STATE|REQUEST_INSTALL_PACKAGES|SYSTEM_ALERT_WINDOW" <<< "$PERMISSIONS"; then
             echo "Unexpected sensitive permission in release APK" >&2
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK"
-          jarsigner -verify "$AAB" >/dev/null
-          mkdir -p dist/store
-          cp "$APK" dist/store/Flash-Loan-Android-v2.1.0-release.apk
-          cp "$AAB" dist/store/Flash-Loan-Android-v2.1.0.aab
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$ALT_APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$PLAY_APK"
+          jarsigner -verify "$PLAY_AAB" >/dev/null
           sha256sum dist/store/* | tee dist/store/SHA256SUMS.txt
 
       - name: Package legal and store metadata
