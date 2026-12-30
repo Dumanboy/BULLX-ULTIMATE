@@ -46,11 +46,11 @@ jobs:
           mkdir -p release-work/v1.9.0/apk release-work/v1.9.0/source
           mkdir -p release-work/v1.9.1/apk release-work/v1.9.1/source
 
-          gh run download 51624292140 --repo "$REPO" --name Flash-Loan-Android-v1.9.0 --dir release-work/v1.9.0/apk
-          gh run download 51624292140 --repo "$REPO" --name Flash-Loan-Android-Source-1.9.0 --dir release-work/v1.9.0/source
+          gh run download 51624292140 --repo "$REPO" --name BULLX-Android-v1.9.0 --dir release-work/v1.9.0/apk
+          gh run download 51624292140 --repo "$REPO" --name BULLX-Android-Source-1.9.0 --dir release-work/v1.9.0/source
 
-          gh run download 51632323099 --repo "$REPO" --name Flash-Loan-Android-v1.9.1 --dir release-work/v1.9.1/apk
-          gh run download 51632323099 --repo "$REPO" --name Flash-Loan-Android-Source-1.9.1 --dir release-work/v1.9.1/source
+          gh run download 51632323099 --repo "$REPO" --name BULLX-Android-v1.9.1 --dir release-work/v1.9.1/apk
+          gh run download 51632323099 --repo "$REPO" --name BULLX-Android-Source-1.9.1 --dir release-work/v1.9.1/source
 
           for version in 1.9.0 1.9.1; do
             dir="release-work/v$version"
@@ -169,7 +169,7 @@ jobs:
             gh release create v2.0.0 "$APK" "$PACKAGE" "$SOURCE" "$SUMS" \
               --repo "$REPO" \
               --target "$HEAD_SHA" \
-              --title "BULLX Android v2.0.0 — Multi-provider Flash Engine" \
+              --title "Flash Loan Android v2.0.0 — New Identity" \
               --notes "Universal Android 8.0+ test build. Finance screen now documents the new Aave V3, EIP-3156, Morpho Blue and Balancer V2 source adapters. The flash executor is not deployed or enabled for live execution in this release. APK is debug-signed; not a Google Play production release. Includes source snapshot and SHA-256 checksums." \
               --prerelease
           fi
