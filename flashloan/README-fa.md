@@ -1,6 +1,6 @@
-# موتور فلش‌لون چندارائه‌دهنده BULLX
+# موتور فلش‌لون چندارائه‌دهنده Flash Loan
 
-این ماژول، لایهٔ مستقل اجرای اتمیک فلش‌لون برای مخزن BULLX است. فایل‌های قبلی اسکنر، اپ اندروید و Cloudflare را جایگزین نمی‌کند.
+این ماژول، لایهٔ مستقل اجرای اتمیک فلش‌لون برای مخزن Flash Loan است. فایل‌های قبلی اسکنر، اپ اندروید و Cloudflare را جایگزین نمی‌کند.
 
 ## وضعیت ادغام
 
@@ -61,10 +61,10 @@ npm run compile
 
 ## ارزیابی منابع ارسالی
 
-- `samnang/flash-loan-examples`: مخزن MIT آموزشی با نمونه‌های ERC-3156 و mock lender/minter. از آن به‌عنوان منبع فهم interface و callback pattern استفاده شد؛ mock lender آموزشی آن مسیر تولید BULLX نیست.
+- `samnang/flash-loan-examples`: مخزن MIT آموزشی با نمونه‌های ERC-3156 و mock lender/minter. از آن به‌عنوان منبع فهم interface و callback pattern استفاده شد؛ mock lender آموزشی آن مسیر تولید Flash Loan نیست.
 - `AryaSingh22/The-Flash-Loan`: راهنمای معماری Polygon V2، replay/backtest و کنترل‌های محدود؛ در مخزن بررسی‌شده فایل LICENSE مستقل وجود نداشت، بنابراین کد آن کپی نشده و منطق این ماژول مستقل نوشته شده است. README خودش اجرای تراکنش را unaudited توصیف می‌کند.
 - `topics/crypto-collateral-loans`: صفحهٔ دسته‌بندی GitHub است، نه یک کتابخانهٔ قابل merge؛ برای تفکیک وام وثیقه‌ای از flash loan استفاده شد.
-- `topics/flash-loan-btc`: موضوع GitHub است، نه یک پروتکل. نتایج مرتبطِ پیدا شده شامل ابزارهای fake-balance/fake-transaction بود؛ عمداً وارد BULLX نشده‌اند. BTC بومی را نباید با WBTC یا BTC-token در یک شبکهٔ EVM یکی دانست.
+- `topics/flash-loan-btc`: موضوع GitHub است، نه یک پروتکل. نتایج مرتبطِ پیدا شده شامل ابزارهای fake-balance/fake-transaction بود؛ عمداً وارد Flash Loan نشده‌اند. BTC بومی را نباید با WBTC یا BTC-token در یک شبکهٔ EVM یکی دانست.
 
 ## سلب مسئولیت فنی
 
