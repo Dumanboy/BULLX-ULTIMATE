@@ -382,6 +382,9 @@ def prepare_signing() -> bool:
     }
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
         for key, value in env_values.items():
+            # Values derived from a GitHub Secret are not automatically masked.
+            # Register each one before persisting it in GITHUB_ENV.
+            print(f"::add-mask::{value}")
             handle.write(f"{key}={value}\n")
     return True
 
