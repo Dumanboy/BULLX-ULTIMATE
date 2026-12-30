@@ -1,0 +1,84 @@
+name: Publish Flash Loan Android 2.1.2 stable release
+
+on:
+  workflow_run:
+    workflows:
+      - Prepare Flash Loan multi-store release
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download signed Android 2.1.2 release artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          gh run download "$RUN_ID" --repo "$REPO" \
+            --name Flash-Loan-Android-v2.1.2-Store-Release \
+            --dir release
+          ALT_APK="$(find release -type f -name 'Flash-Loan-Android-v2.1.2-bazaar-myket-release.apk' -print -quit)"
+          PLAY_APK="$(find release -type f -name 'Flash-Loan-Android-v2.1.2-google-play-release.apk' -print -quit)"
+          PLAY_AAB="$(find release -type f -name 'Flash-Loan-Android-v2.1.2-google-play.aab' -print -quit)"
+          test -s "$ALT_APK"
+          test -s "$PLAY_APK"
+          test -s "$PLAY_AAB"
+          mkdir -p release/assets
+          cp "$ALT_APK" release/assets/
+          cp "$PLAY_APK" release/assets/
+          cp "$PLAY_AAB" release/assets/
+          (cd release/assets && sha256sum *.apk *.aab > SHA256SUMS.txt)
+
+      - name: Publish stable GitHub Release without source archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS=(
+            release/assets/Flash-Loan-Android-v2.1.2-bazaar-myket-release.apk
+            release/assets/Flash-Loan-Android-v2.1.2-google-play-release.apk
+            release/assets/Flash-Loan-Android-v2.1.2-google-play.aab
+            release/assets/SHA256SUMS.txt
+          )
+          NOTES="$(cat <<'EOF'
+          Flash Loan Android 2.1.2 — stable read-only release.
+
+          - The Transactions screen and WalletConnect deep-link route have been removed from the Android app.
+          - Both APK variants are read-only: no wallet connection, transaction preparation, signing or broadcasting.
+          - The Finance/Flash Loan screen remains informational and does not execute a real flash loan.
+          - Support: Telegram @TelTel.
+          - Release builds use R8 shrinking/obfuscation and the approved release signing certificate.
+          - Verify the SHA-256 checksums before installation.
+
+          This is a stable production APK release, not a claim that on-chain flash-loan execution is live.
+          EOF
+          )"
+          if gh release view v2.1.2 --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload v2.1.2 "${ASSETS[@]}" --repo "$REPO" --clobber
+            gh release edit v2.1.2 --repo "$REPO" --title "Flash Loan Android 2.1.2 — Stable Read-only Release" --notes "$NOTES" --latest
+          else
+            gh release create v2.1.2 "${ASSETS[@]}" \
+              --repo "$REPO" \
+              --target "$HEAD_SHA" \
+              --title "Flash Loan Android 2.1.2 — Stable Read-only Release" \
+              --notes "$NOTES" \
+              --latest
+          fi
