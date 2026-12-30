@@ -29,7 +29,7 @@ def prepare_source() -> None:
         raise SystemExit("Android application ID marker missing")
     gradle = gradle.replace(
         app_id_marker,
-        '        buildConfigField("String", "EXPECTED_SIGNING_CERT_SHA256", "\\"49ee5a86b1da67aee1846237cc906141870b8245c93d574cded0a34b73abb8ca\\")\n' + app_id_marker,
+        '        buildConfigField("String", "EXPECTED_SIGNING_CERT_SHA256", "\\"49ee5a86b1da67aee1846237cc906141870b8245c93d574cded0a34b73abb8ca\\"")\n' + app_id_marker,
         1,
     )
     gradle = replace_once(
