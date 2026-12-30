@@ -53,6 +53,24 @@ def prepare_source() -> None:
     manifest_text = manifest_text.replace("@style/Theme.Bullx", "@style/Theme.FlashLoan")
     manifest_file.write_text(manifest_text)
 
+    # The Play variant does not register WalletConnect's external deep-link handler.
+    play_manifest = ROOT / "app/src/googlePlay/AndroidManifest.xml"
+    play_manifest.parent.mkdir(parents=True, exist_ok=True)
+    play_manifest.write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:tools="http://schemas.android.com/tools">
+        <application>
+            <activity android:name=".MainActivity">
+                <intent-filter tools:node="remove">
+                    <action android:name="android.intent.action.VIEW" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <category android:name="android.intent.category.BROWSABLE" />
+                    <data android:scheme="bullx" android:host="wc" />
+                </intent-filter>
+            </activity>
+        </application>
+    </manifest>
+    """)
+
     manifest_xml = ET.parse(manifest_file).getroot()
     app = manifest_xml.find("application")
     if app is None:
@@ -127,6 +145,13 @@ def prepare_source() -> None:
 
     main_file = ROOT / "app/src/main/java/io/bullx/console/MainActivity.kt"
     main = main_file.read_text()
+
+    main = replace_once(
+        main,
+        "        setIntent(intent)\\n        intent.data?.let",
+        "        setIntent(intent)\\n        if (!BuildConfig.ENABLE_WALLET_TRADING) return\\n        intent.data?.let",
+        "WalletConnect deep-link guard",
+    )
 
     # Build policy-specific editions: Google Play gets a read-only client, while
     # alternative Android stores retain the externally approved wallet workflow.
