@@ -1,11 +1,11 @@
-# BULLX Ultimate
+# Flash Loan
 
-Public GitHub project for the BULLX multi-chain console.
+Public GitHub project for the Flash Loan multi-chain DeFi console.
 
 - Existing console/core baseline: **v9.1.0**
-- Latest previously verified Android build: **v1.9.1** (versionCode **20**, debug-signed)
+- Last previously verified legacy Android baseline: **v1.9.1** (versionCode **20**, debug-signed)
 - Current flash-engine integration candidate: **0.1.0**
-- Android target in the integration branch: **v1.9.3** (not a release until the build workflow passes)
+- Rebranded Android target: **Flash Loan v2.0.0** (versionCode **23**; not a release until the build workflow passes)
 - Android compatibility baseline: **Android 8.0 (API 26) and newer**
 - Repository: https://github.com/Dumanboy/BULLX-ULTIMATE
 
@@ -29,11 +29,11 @@ See [the Persian integration guide](flashloan/README-fa.md) and [source provenan
 ## Scope of the four supplied GitHub links
 
 - `samnang/flash-loan-examples` is an MIT-licensed educational repository. Its EIP-3156 interface and callback flow were used as a reference; its demo lender/minter contracts were not copied into the execution path.
-- `AryaSingh22/The-Flash-Loan` is a Polygon V2 research/execution example. Its README calls the transactions unaudited; BULLX uses it as an architectural/research reference and does not copy its implementation.
+- `AryaSingh22/The-Flash-Loan` is a Polygon V2 research/execution example. Its README calls the transactions unaudited; Flash Loan uses it as an architectural/research reference and does not copy its implementation.
 - `topics/crypto-collateral-loans` is a GitHub topic page, not a software library. Collateral-backed borrowing is distinct from a same-transaction flash loan.
 - `topics/flash-loan-btc` is also a topic page, not a BTC loan protocol. Search results included fake-wallet/fake-balance utilities; those are not integrated. Native Bitcoin flash loans are not an EVM flash-loan provider feature.
 
-## Previously verified Android 1.9.1 fixes
+## Legacy Android 1.9.1 compatibility fixes
 
 - Activation code is checked against the configured server using `x-bullx-access-code` and saved only after a valid response.
 - The access code is stored locally using Android Keystore-backed AES/GCM encryption.
@@ -43,11 +43,11 @@ See [the Persian integration guide](flashloan/README-fa.md) and [source provenan
 
 ## Android build and download
 
-Open **Actions → Build BULLX Android APK** to build the integration candidate. The workflow verifies package name, versionCode/versionName, minSdk/targetSdk metadata and APK signature before uploading the artifact. The integration candidate adds an explicit Finance-screen status disclosure: the flash-loan engine is not yet deployed or enabled for real execution.
+Open **Actions → Build Flash Loan Android APK** to build the integration candidate. The workflow verifies package name, versionCode/versionName, minSdk/targetSdk metadata and APK signature before uploading the artifact. The Flash Loan 2.0.0 build adds a visible Flash Loan-screen status disclosure: the flash-loan engine is not yet deployed or enabled for real execution.
 
 A successful workflow artifact is a debug-signed test build; it is not a Google Play release. The release workflow publishes the matching GitHub prerelease only after a successful build on `main`.
 
-## Existing Finance and transaction limits
+## Flash Loan Finance and transaction limits
 
 - The previously deployed Finance API reads Aave V3 flash-loan-enabled reserves and Morpho Blue contract liquidity. Balancer/EIP-3156 adapters are new source modules and are not yet connected to the deployed Finance API.
 - The existing deployed executor performs inventory-backed two-leg V3 swaps; it does **not** implement a flash-loan callback. The new isolated flash executor is not deployed.
@@ -97,8 +97,8 @@ The Base44 dashboard now includes a public 60-second exclusive signal-claim API 
 
 ## Existing Railway Cloud Monitor and upstream adapters
 
-The persistent Railway service `bullx-cloud-monitor` currently runs from [`feat/manuel-flash-arb-runtime-preserve-nadir`](https://github.com/Dumanboy/BULLX-ULTIMATE/tree/feat/manuel-flash-arb-runtime-preserve-nadir). That branch already contains the Nadir compatibility adapter (quote-only) and BULLX's independent Flashbots `eth_sendBundle` / `eth_callBundle` / `mev_sendBundle` builders. The mmarfinetz upstream WebSocket/event-stream monitor is not yet ported.
+The persistent Railway service `bullx-cloud-monitor` currently runs from [`feat/manuel-flash-arb-runtime-preserve-nadir`](https://github.com/Dumanboy/BULLX-ULTIMATE/tree/feat/manuel-flash-arb-runtime-preserve-nadir). That branch already contains the Nadir compatibility adapter (quote-only) and Flash Loan's independent Flashbots `eth_sendBundle` / `eth_callBundle` / `mev_sendBundle` builders. The mmarfinetz upstream WebSocket/event-stream monitor is not yet ported.
 
-An optional NVIDIA NIM Telegram explanation adapter is prepared in [draft PR #10](https://github.com/Dumanboy/BULLX-ULTIMATE/pull/10) on `feat/bullx-nvidia-nim-provider`; it is not merged or deployed to Railway. It uses NIM's OpenAI-compatible API and falls back to the existing BULLX AI route. Set `NVIDIA_NIM_BASE_URL`, `NVIDIA_NIM_API_KEY`, and `NVIDIA_NIM_MODEL` only in Railway Secrets after review.
+An optional NVIDIA NIM Telegram explanation adapter is prepared in [draft PR #10](https://github.com/Dumanboy/BULLX-ULTIMATE/pull/10) on `feat/bullx-nvidia-nim-provider`; it is not merged or deployed to Railway. It uses NIM's OpenAI-compatible API and falls back to the existing Flash Loan AI route. Set `NVIDIA_NIM_BASE_URL`, `NVIDIA_NIM_API_KEY`, and `NVIDIA_NIM_MODEL` only in Railway Secrets after review.
 
 The full updated architecture and security review are in [`dashboard/docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md`](dashboard/docs/integrations/MEV-NVIDIA-BLOCKCHAIN.md). Live transaction signing and broadcast remain disabled.
