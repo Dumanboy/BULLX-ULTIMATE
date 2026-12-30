@@ -163,7 +163,7 @@ def prepare_source() -> None:
     )
     app_code = app_code.replace(
         'description = "Multi-chain DEX execution console"',
-        'description = "Multi-chain DeFi market insights and optional external-wallet transactions"',
+        'description = "Read-only multi-chain DeFi market insights and flash-loan capacity monitor"',
         1,
     )
     app_code = app_code.replace('Log.w("BULLX",', 'Log.w("Flash Loan",')
@@ -278,7 +278,7 @@ internal object AppIntegrity {
     )
     main = main.replace(
         'CapabilityRow("WalletConnect", "فقط با تنظیم Reown", Warn)',
-        'CapabilityRow("WalletConnect", if (BuildConfig.ENABLE_WALLET_TRADING) "با تنظیم Reown" else "در نسخه Google Play غیرفعال", if (BuildConfig.ENABLE_WALLET_TRADING) Warn else TextMuted)',
+        'CapabilityRow("WalletConnect", "در این نسخه غیرفعال", TextMuted)',
         1,
     )
     main = main.replace(
@@ -440,6 +440,8 @@ internal object AppIntegrity {
     readme_file = ROOT / "README-FA.md"
     readme = readme_file.read_text()
     readme = readme.replace("نسخه 2.0.0", "نسخه 2.1.2")
+    readme = readme.replace("صفحه معاملات", "صفحه معاملات حذف شده است؛ پشتیبانی از طریق تلگرام @TelTel")
+    readme = readme.replace("پشتیبانی: GitHub", "پشتیبانی: تلگرام @TelTel")
     readme = readme.replace("Gradle 9.9.4", "Gradle 9.8.1")
     readme = readme.replace("Android Gradle Plugin 9.6.0", "Android Gradle Plugin 9.4.1")
     readme = readme.replace(
