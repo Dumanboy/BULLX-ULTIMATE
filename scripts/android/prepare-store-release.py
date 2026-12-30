@@ -357,12 +357,11 @@ internal object AppIntegrity {
                     Text("پشتیبانی تلگرام · @TelTel")
                 }
 '''
-    website_button = website_button + telegram_button
     main = replace_once(
         main,
         website_button,
-        "                if (showWebsiteLink) {\n" + website_button + "                }\n",
-        "SettingsScreen website button",
+        "                if (showWebsiteLink) {\n" + website_button + telegram_button + "                }\n",
+        "SettingsScreen website and Telegram support buttons",
     )
     for old, new in (
         ("دریافت دادهٔ Finance ابتدا", "دریافت دادهٔ وام آنی ابتدا"),
