@@ -3,7 +3,7 @@ name: Prepare Flash Loan multi-store release
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, android-release-2.1.2-hunter-telegram]
     paths:
       - '.github/workflows/prepare-store-release.yml'
       - 'scripts/android/prepare-store-release.py'
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    name: Audit and prepare Android 2.1.1 store packages
+    name: Audit and prepare Android 2.1.2 read-only packages
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout release metadata
@@ -64,7 +64,7 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager --install 'platforms;android-37.2' 'build-tools;37.0.0'
 
-      - name: Build wallet-enabled APK for alternative stores
+      - name: Build read-only APK for alternative stores
         if: steps.prepare.outputs.configured == 'true'
         working-directory: project/android
         shell: bash
@@ -77,9 +77,9 @@ jobs:
           test -s app/build/outputs/mapping/alternativeStoresRelease/mapping.txt
           ALT_CONFIG="$(find app/build/generated/source/buildConfig -path '*alternativeStores*' -name BuildConfig.java -print -quit)"
           test -n "$ALT_CONFIG"
-          grep -F 'ENABLE_WALLET_TRADING = true' "$ALT_CONFIG"
+          grep -F 'ENABLE_WALLET_TRADING = false' "$ALT_CONFIG"
           mkdir -p "$GITHUB_WORKSPACE/dist/store"
-          cp "$ALT_APK" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.1-bazaar-myket-release.apk"
+          cp "$ALT_APK" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.2-bazaar-myket-release.apk"
 
       - name: Build read-only App Bundle for Google Play
         if: steps.prepare.outputs.configured == 'true'
@@ -96,13 +96,18 @@ jobs:
           PLAY_CONFIG="$(find app/build/generated/source/buildConfig -path '*googlePlay*' -name BuildConfig.java -print -quit)"
           test -n "$PLAY_CONFIG"
           grep -F 'ENABLE_WALLET_TRADING = false' "$PLAY_CONFIG"
+          ALT_MANIFEST="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump xmltree "$ALT_APK" AndroidManifest.xml)"
+          if grep -E 'android.intent.action.VIEW|scheme.*bullx' <<< "$ALT_MANIFEST"; then
+            echo "Alternative-store variant must not register the WalletConnect deep link." >&2
+            exit 1
+          fi
           PLAY_MANIFEST="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump xmltree "$PLAY_APK" AndroidManifest.xml)"
           if grep -E 'android.intent.action.VIEW|scheme.*bullx' <<< "$PLAY_MANIFEST"; then
             echo "Google Play variant must not register the WalletConnect deep link." >&2
             exit 1
           fi
-          cp "$PLAY_APK" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.1-google-play-test.apk"
-          cp "$PLAY_AAB" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.1-google-play.aab"
+          cp "$PLAY_APK" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.2-google-play-release.apk"
+          cp "$PLAY_AAB" "$GITHUB_WORKSPACE/dist/store/Flash-Loan-Android-v2.1.2-google-play.aab"
 
       - name: Build debug diagnostic only (release key not configured)
         if: steps.prepare.outputs.configured != 'true'
@@ -118,18 +123,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ALT_APK=dist/store/Flash-Loan-Android-v2.1.1-bazaar-myket-release.apk
-          PLAY_APK=dist/store/Flash-Loan-Android-v2.1.1-google-play-test.apk
-          PLAY_AAB=dist/store/Flash-Loan-Android-v2.1.1-google-play.aab
+          ALT_APK=dist/store/Flash-Loan-Android-v2.1.2-bazaar-myket-release.apk
+          PLAY_APK=dist/store/Flash-Loan-Android-v2.1.2-google-play-release.apk
+          PLAY_AAB=dist/store/Flash-Loan-Android-v2.1.2-google-play.aab
           test -s "$ALT_APK"
           test -s "$PLAY_APK"
           test -s "$PLAY_AAB"
           BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$ALT_APK")"
-          grep -F "package: name='io.bullx.console' versionCode='25' versionName='2.1.1'" <<< "$BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='26' versionName='2.1.2'" <<< "$BADGING"
           grep -F "sdkVersion:'26'" <<< "$BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$BADGING"
           PLAY_BADGING="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$PLAY_APK")"
-          grep -F "package: name='io.bullx.console' versionCode='25' versionName='2.1.1'" <<< "$PLAY_BADGING"
+          grep -F "package: name='io.bullx.console' versionCode='26' versionName='2.1.2'" <<< "$PLAY_BADGING"
           grep -F "targetSdkVersion:'36'" <<< "$PLAY_BADGING"
           PERMISSIONS="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump permissions "$ALT_APK")"
           grep -F "android.permission.INTERNET" <<< "$PERMISSIONS"
@@ -161,7 +166,7 @@ jobs:
         if: steps.prepare.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Flash-Loan-Android-v2.1.1-Store-Release
+          name: Flash-Loan-Android-v2.1.2-Store-Release
           path: |
             dist/store/
             dist/store-metadata/
