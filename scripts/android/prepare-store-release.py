@@ -22,8 +22,8 @@ def prepare_source() -> None:
     gradle = gradle_file.read_text()
     if 'versionName = "2.0.0"' not in gradle or "versionCode = 23" not in gradle:
         raise SystemExit("Unexpected Android source baseline; expected 2.0.0 / versionCode 23")
-    gradle = gradle.replace("versionCode = 23", "versionCode = 25", 1)
-    gradle = gradle.replace('versionName = "2.0.0"', 'versionName = "2.1.1"', 1)
+    gradle = gradle.replace("versionCode = 23", "versionCode = 26", 1)
+    gradle = gradle.replace('versionName = "2.0.0"', 'versionName = "2.1.2"', 1)
     app_id_marker = '        applicationId = "io.bullx.console"'
     if app_id_marker not in gradle:
         raise SystemExit("Android application ID marker missing")
@@ -64,7 +64,7 @@ def prepare_source() -> None:
         }
         create("alternativeStores") {
             dimension = "distribution"
-            buildConfigField("boolean", "ENABLE_WALLET_TRADING", "true")
+            buildConfigField("boolean", "ENABLE_WALLET_TRADING", "false")
         }
     }
 
@@ -83,10 +83,8 @@ def prepare_source() -> None:
     manifest_text = manifest_text.replace("@style/Theme.Bullx", "@style/Theme.FlashLoan")
     manifest_file.write_text(manifest_text)
 
-    # The Play variant does not register WalletConnect's external deep-link handler.
-    play_manifest = ROOT / "app/src/googlePlay/AndroidManifest.xml"
-    play_manifest.parent.mkdir(parents=True, exist_ok=True)
-    play_manifest.write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    # Both variants are read-only; remove WalletConnect deep links from both.
+    read_only_manifest = """<manifest xmlns:android="http://schemas.android.com/apk/res/android"
         xmlns:tools="http://schemas.android.com/tools">
         <application>
             <activity android:name=".MainActivity" android:exported="true">
@@ -99,7 +97,11 @@ def prepare_source() -> None:
             </activity>
         </application>
     </manifest>
-    """)
+    """
+    for flavor in ("googlePlay", "alternativeStores"):
+        overlay = ROOT / f"app/src/{flavor}/AndroidManifest.xml"
+        overlay.parent.mkdir(parents=True, exist_ok=True)
+        overlay.write_text(read_only_manifest)
 
     manifest_xml = ET.parse(manifest_file).getroot()
     app = manifest_xml.find("application")
@@ -212,10 +214,9 @@ internal object AppIntegrity {
 
 
     live_file = ROOT / "app/src/main/java/io/bullx/console/LiveTradingScreen.kt"
-    live = live_file.read_text().replace(
-        "BULLX فقط تراکنش را آماده می‌کند", "Flash Loan فقط تراکنش را آماده می‌کند"
-    )
-    live_file.write_text(live)
+    if not live_file.exists():
+        raise SystemExit("Expected legacy LiveTradingScreen source is missing")
+    live_file.unlink()
 
     main_file = ROOT / "app/src/main/java/io/bullx/console/MainActivity.kt"
     main = main_file.read_text()
@@ -227,25 +228,28 @@ internal object AppIntegrity {
         "WalletConnect deep-link guard",
     )
 
-    # Build policy-specific editions: Google Play gets a read-only client, while
-    # alternative Android stores retain the externally approved wallet workflow.
+    # Remove the Transactions/LIVE page completely from enum, navigation and route.
+    main = replace_once(main, 'LIVE("معاملات"), ', "", "Transactions page enum")
     main = replace_once(
         main,
         "                    listOf(Page.HOME, Page.FINANCE, Page.LIVE, Page.SCAN, Page.AI, Page.SETTINGS).forEach { item ->",
-        """                    buildList {
-                        add(Page.HOME)
-                        add(Page.FINANCE)
-                        if (BuildConfig.ENABLE_WALLET_TRADING) add(Page.LIVE)
-                        add(Page.SCAN)
-                        add(Page.AI)
-                        add(Page.SETTINGS)
-                    }.forEach { item ->""",
-        "navigation list",
+        "                    listOf(Page.HOME, Page.FINANCE, Page.SCAN, Page.AI, Page.SETTINGS).forEach { item ->",
+        "navigation list without Transactions",
     )
     main = replace_once(
         main,
+        "                            Page.LIVE -> Icons.Filled.Bolt\\n",
+        "",
+        "Transactions navigation icon",
+    )
+    live_route = re.search(r"(?m)^(\\s*)Page\\.LIVE ->.*?(?=^\\1Page\\.|\\Z)", main, flags=re.S)
+    if live_route is None:
+        raise SystemExit("Could not locate the full Transactions page route")
+    main = main[:live_route.start()] + main[live_route.end():]
+    main = replace_once(
+        main,
         "                        onOpenWebsite = {\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\n                        },\n                        onGo = { page = it }",
-        "                        onOpenWebsite = {\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\n                        },\n                        showExternalWebsite = BuildConfig.ENABLE_WALLET_TRADING,\n                        onGo = { page = it }",
+        "                        onOpenWebsite = {\n                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }\n                        },\n                        showExternalWebsite = true,\n                        onGo = { page = it }",
         "home website shortcut gate",
     )
     main = replace_once(
@@ -258,11 +262,9 @@ internal object AppIntegrity {
               }
                     )""",
         """                        onOpenWebsite = {
-                            if (BuildConfig.ENABLE_WALLET_TRADING) {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
-                            }
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pagesUrl))) }
                         },
-                        showWebsiteLink = BuildConfig.ENABLE_WALLET_TRADING,
+                        showWebsiteLink = true,
               onOpenPurchase = {
                   runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(serverUrl.removeSuffix("/") + "/buy"))) }
               }
@@ -346,6 +348,16 @@ internal object AppIntegrity {
                     Text("باز کردن وب‌سایت")
                 }
 '''
+    telegram_button = '''                TextButton(
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/TelTel"))) }
+                    },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text("پشتیبانی تلگرام · @TelTel")
+                }
+'''
+    website_button = website_button + telegram_button
     main = replace_once(
         main,
         website_button,
@@ -418,9 +430,17 @@ internal object AppIntegrity {
         )
     main_file.write_text(main)
 
+    remaining_live_refs = []
+    for source in (ROOT / "app/src/main/java").rglob("*.kt"):
+        source_text = source.read_text(encoding="utf-8")
+        if "Page.LIVE" in source_text or "LiveTradingScreen" in source_text or 'LIVE("معاملات")' in source_text:
+            remaining_live_refs.append(str(source.relative_to(ROOT)))
+    if remaining_live_refs:
+        raise SystemExit("Transactions UI references remain: " + ", ".join(remaining_live_refs))
+
     readme_file = ROOT / "README-FA.md"
     readme = readme_file.read_text()
-    readme = readme.replace("نسخه 2.0.0", "نسخه 2.1.0")
+    readme = readme.replace("نسخه 2.0.0", "نسخه 2.1.2")
     readme = readme.replace("Gradle 9.9.4", "Gradle 9.8.1")
     readme = readme.replace("Android Gradle Plugin 9.6.0", "Android Gradle Plugin 9.4.1")
     readme = readme.replace(
