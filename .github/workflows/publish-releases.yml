@@ -170,7 +170,7 @@ jobs:
               --repo "$REPO" \
               --target "$HEAD_SHA" \
               --title "Flash Loan Android v2.0.0 — New Identity" \
-              --notes "Universal Android 8.0+ test build. Finance screen now documents the new Aave V3, EIP-3156, Morpho Blue and Balancer V2 source adapters. The flash executor is not deployed or enabled for live execution in this release. APK is debug-signed; not a Google Play production release. Includes source snapshot and SHA-256 checksums." \
+              --notes "Flash Loan Android 2.0.0: refreshed app name, vector launcher icon, cyan/mint visual identity and Persian وام آنی section. Universal Android 8.0+ debug build. The provider screen reports read-only capacity; the flash executor is not deployed or enabled for live execution. This is not a Google Play production-signed release. Includes the source snapshot and SHA-256 checksums." \
               --prerelease
           fi
 
