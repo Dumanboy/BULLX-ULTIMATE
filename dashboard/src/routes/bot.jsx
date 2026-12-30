@@ -12,7 +12,7 @@ import { fmtPct } from "@/lib/format";
 export const Route = createFileRoute("/bot")({
   head: () => ({
     meta: [
-      { title: "شکار خودکار بازار — BULLX" },
+      { title: "شکار خودکار بازار — Flash Loan" },
       { name: "description", content: "کشف خودکار فرصت‌ها، تخمین سود خالص و ارزیابی محافظه‌کارانه در Paper Mode." },
     ],
   }),
@@ -95,7 +95,7 @@ function BotPage() {
           <div>
             <p className="num text-[9px] tracking-[0.24em] text-primary">AUTONOMOUS MARKET HUNTER</p>
             <h1 className="mt-2 font-heading text-[28px] font-semibold text-foreground sm:text-[34px]">
-              شکارچی خودکار BULLX
+              شکارچی خودکار Flash Loan
             </h1>
             <p className="mx-auto mt-2 max-w-xl text-[12.5px] leading-7 text-muted-foreground">
               توکن‌ها، شبکه‌ها، اختلاف قیمت، درصد سود و حجم پیشنهادی را موتور به‌صورت خودکار بررسی می‌کند.
