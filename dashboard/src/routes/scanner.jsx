@@ -17,7 +17,7 @@ import { fmtPct } from "@/lib/format";
 export const Route = createFileRoute("/scanner")({
   head: () => ({
     meta: [
-      { title: "اسکنر بازار — BULLX Ultimate" },
+      { title: "اسکنر بازار — Flash Loan" },
       { name: "description", content: "اسکن جفت‌های معاملاتی در شش زنجیره و مقایسهٔ قیمت بازارها با نمایش اسپرد خالص برآوردی." },
     ],
   }),
